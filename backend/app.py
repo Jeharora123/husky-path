@@ -195,7 +195,7 @@ def shape_reply(raw: dict, student: checks.Student, source: str, avoid_friday: b
     title = "Here's what I found." if title is None else str(title)[:200]   # "" = a casual reply with no heading
     if not checks.target_has_sections(student) and student.target_quarter and checks.SECTIONS_QUARTER:
         title = title.replace(checks.SECTIONS_QUARTER, student.target_quarter)
-       general = bool(raw.get("general_knowledge")) and source == "ai"
+    general = bool(raw.get("general_knowledge")) and source == "ai"
     return {"title": title, "intro": intro, "cards": cards,
             "follow": follow, "source": source, "general": general,
             "disclaimer": "Demo prototype. Confirm requirements in DARS/MyPlan and with an ECE adviser."}
