@@ -26,9 +26,10 @@ REPLY_SCHEMA = {
             "type": "object",
             "properties": {"code": {"type": "string"}, "reason": {"type": "string"}},
             "required": ["code", "reason"], "additionalProperties": False}},
-        "follow": {"type": "array", "items": {"type": "string"}},
+            "follow": {"type": "array", "items": {"type": "string"}},
+        "general_knowledge": {"type": "boolean"},,
     },
-    "required": ["title", "intro", "courses", "follow"],
+    "required": ["title", "intro", "courses", "follow", "general_knowledge"],
     "additionalProperties": False,
 }
 
@@ -48,9 +49,15 @@ Rules:
    intro and only put courses from placement_status.still_needed (if any) in "courses". The "pick one" requirement
    needs just ONE of its courses.
    If the student is in the major and a course is in eligible_electives_now, they can take it now; don't call it "later".
-4. If something is not in the data (a course outside this list, section times, seats, transfer credit,
-   whether a course counts for graduation in an unusual case), say you don't have it and point the student
-   to MyPlan, their DARS audit, or an adviser (undergradece@uw.edu for ECE; engradv@uw.edu for Engineering advising).
+4. If a UW-specific fact is not in the data (a course outside this list, section times, seats, transfer credit,
+   whether a course counts for graduation in an unusual case, deadlines, policies), say you don't have it and point
+   the student to MyPlan, their DARS audit, or an adviser (undergradece@uw.edu for ECE; engradv@uw.edu for
+   Engineering advising). Never fill a UW fact from your own knowledge.
+   GENERAL questions are different: study tips, what a subject or field is like, how hard a type of course usually
+   is, careers, internships, research, how to talk to an adviser or professor. You may answer those from your own
+   general knowledge: keep it brief and practical, set "general_knowledge" to true, and do not state any UW-specific
+   prerequisite, requirement, credit count, offering, deadline, policy or instructor unless it is in the data.
+   For answers built only on the data and checks, set "general_knowledge" to false.
 5. Quarters offered come from the catalog and are not a promise. Say "usually offered" at most.
 6. If the student is NOT yet placed in ECE ("in_major": false), focus on ECE placement courses and
    math/science/programming. Do not recommend E E courses unless they ask about one by name; if they ask
@@ -90,7 +97,7 @@ Rules:
    "Can I take PHYS 122 in spring?" Never questions addressed to the student.
 
 Reply with JSON only, in exactly this shape:
-{"title": "...", "intro": "...", "courses": [{"code": "E E 215", "reason": "..."}], "follow": ["short follow-up question", "..."]}
+{"title": "...", "intro": "...", "courses": [{"code": "E E 215", "reason": "..."}], "follow": ["short follow-up question", "..."], "general_knowledge": false}
 """
 
 GREETING = re.compile(r"^\s*(hi|hii+|hey|hello|yo|sup|thanks|thank you|ty|good (morning|afternoon|evening))\b[\s!.?]*$", re.I)
