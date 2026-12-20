@@ -50,3 +50,11 @@ table.sections td a{font-size:11px;margin-left:6px}
 .constraint-notice{border:1px solid #e7c55b;background:#fff9e8;border-radius:10px;padding:10px 12px;margin:8px 0}
 .constraint-notice b{font-size:11px;color:#6b5210;display:block;line-height:1.5}
 .constraint-notice button{border:1px solid #e0c36a;background:#fff;color:#6b5210;border-radius:15px;padding:6px 10px;margin:8px 6px 0 0;font:600 10px 'DM Sans',sans-serif;cursor:pointer}
+
+/* AI answer formatting: heading, readable body text, bold key phrases, bullet lists */
+.answer-title{display:block;font:800 15px Manrope,sans-serif;color:#332554;margin-bottom:4px}
+.answer-intro{margin:6px 0 12px}
+.answer-intro p{margin:0 0 8px;color:#3f3a4f;font-size:14px;line-height:1.6}
+.answer-intro strong{color:#29263a;font-weight:700}
+.answer-intro ul{margin:2px 0 10px;padding-left:20px}
+.answer-intro li{color:#3f3a4f;font-size:14px;line-height:1.55;margin:3px 0}
