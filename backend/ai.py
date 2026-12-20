@@ -80,8 +80,12 @@ Rules:
    recommend courses from "friday_free_options" first. Courses in "friday_only" have every section on Friday:
    if a required one is among them, do not quietly recommend it; say plainly that it only meets on Fridays and
    that the student must choose between keeping Fridays free and taking it this quarter.
-12. Keep it short and friendly: a one-line title, 1-3 sentences of intro, and a one-sentence reason per course
-   tied to the student's goals and requirements.
+12. Format. "title" is a short heading (under 8 words) for planning answers. For greetings, thanks or small talk
+   (e.g. "hi", "thanks"), set "title" to "" and use "intro" for one or two friendly sentences saying what you can help
+   with; no courses. "intro" is Markdown: put the direct answer or key verdict in **bold** (one or two short phrases,
+   not whole paragraphs), use lines starting with "- " for a list of 3 or more items, and keep paragraphs to 1-3
+   sentences. No headings, tables or links. Give a one-sentence reason per course tied to the student's goals and
+   requirements.
 13. "follow" = 2-3 short questions THE STUDENT might ask you next (written as the student), e.g.
    "Can I take PHYS 122 in spring?" Never questions addressed to the student.
 
@@ -89,6 +93,7 @@ Reply with JSON only, in exactly this shape:
 {"title": "...", "intro": "...", "courses": [{"code": "E E 215", "reason": "..."}], "follow": ["short follow-up question", "..."]}
 """
 
+GREETING = re.compile(r"^\s*(hi|hii+|hey|hello|yo|sup|thanks|thank you|ty|good (morning|afternoon|evening))\b[\s!.?]*$", re.I)
 CODE_IN_TEXT = re.compile(r"\b([A-Za-z]{1,6}(?:\s?[A-Za-z]{1,2})?)\s?(\d{3})\b")
 
 
@@ -250,6 +255,11 @@ def call_model(prompt: dict | str) -> dict:
 
 def fallback_reply(message: str, context: dict, reason: str) -> dict:
     """Rule-based answer used when the AI isn't connected or fails. Still uses the real checks."""
+    if GREETING.match(message or ""):
+        return {"title": "", "intro": "Hi! I can help you plan **ECE placement**, check **prerequisites**, and pick courses "
+                                      "for next quarter. What would you like to know?",
+                "ai_error": reason, "courses": [],
+                "follow": ["What should I take next quarter?", "What do I still need for ECE placement?"]}
     asked = context["asked_about"]
     if asked:
         courses = [{"code": a["code"], "reason": (
