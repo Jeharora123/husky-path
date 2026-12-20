@@ -144,16 +144,21 @@ _SUBSTITUTE = re.compile(r"\b(instead of|in place of|replace|replaces|substitut\
 def _clean_intro(intro: str, allowed_credits: set[int]) -> str:
     """Safety net for AI wording: drop sentences that state a credit total the code didn't compute,
     or that claim MATH 207 and MATH 208 can replace each other; never say a course was 'added'."""
-    kept = []
-    for sent in _SENTENCE.split(intro.strip()):
-        # In a sentence about credits and a plan/total, every small number must be one the code computed.
-        nums = {int(n) for n in _SMALL_NUM.findall(sent)} if _CREDIT_NUM.search(sent) else set()
-        if nums and _TOTAL_WORDS.search(sent) and not nums <= allowed_credits:
-            continue
-        if re.search(r"\b207\b", sent) and re.search(r"\b208\b", sent) and _SUBSTITUTE.search(sent):
-            continue
-        kept.append(sent)
-    out = " ".join(kept)
+    lines = []
+    for line in intro.strip().splitlines():   # line by line, so Markdown bullets and paragraphs survive
+        kept = []
+        for sent in _SENTENCE.split(line.strip()):
+            # In a sentence about credits and a plan/total, every small number must be one the code computed.
+            nums = {int(n) for n in _SMALL_NUM.findall(sent)} if _CREDIT_NUM.search(sent) else set()
+            if nums and _TOTAL_WORDS.search(sent) and not nums <= allowed_credits:
+                continue
+            if re.search(r"\b207\b", sent) and re.search(r"\b208\b", sent) and _SUBSTITUTE.search(sent):
+                continue
+            kept.append(sent)
+        joined = " ".join(kept)
+        if joined.strip() not in ("", "-", "*") or not line.strip():
+            lines.append(joined)
+    out = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
     out = re.sub(r"\b(?:I've|I have|I)\s+(?:also\s+)?added\b", "I suggest adding", out)
     out = re.sub(r"\b(?:has|have)\s+been\s+added\b", "is suggested", out)
     out = re.sub(r"\badded (?:it |them )?to your (?:draft|plan|schedule)\b", "suggested for your plan", out)
@@ -186,7 +191,8 @@ def shape_reply(raw: dict, student: checks.Student, source: str, avoid_friday: b
     if dropped:
         intro += f" (Removed {', '.join(dropped)}: not in our verified course data.)"
     follow = [str(f)[:120] for f in (raw.get("follow") or []) if f][:3]
-    title = str(raw.get("title", "Here's what I found."))[:200]
+    title = raw.get("title")
+    title = "Here's what I found." if title is None else str(title)[:200]   # "" = a casual reply with no heading
     if not checks.target_has_sections(student) and student.target_quarter and checks.SECTIONS_QUARTER:
         title = title.replace(checks.SECTIONS_QUARTER, student.target_quarter)
     return {"title": title, "intro": intro, "cards": cards,
@@ -322,6 +328,8 @@ def chat(req: ChatRequest, request: Request):
                          "so this suggestion can't keep Fridays free. Which would you rather change?"),
                 "options": ["Friday classes are OK for required courses",
                             "Only suggest courses with no Friday classes"]}
+    elif not new_cards:
+        reply["sections_plan"] = None   # a casual reply or a plain answer: no quarter notice needed
     else:
         reply["sections_plan"] = None
         q = s.target_quarter or checks.PLANNING_QUARTER
