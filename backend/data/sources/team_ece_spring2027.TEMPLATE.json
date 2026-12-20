@@ -1,8 +1,0 @@
-{
-  "source": "Spring 2027 sections copied from the UW Time Schedule (https://www.washington.edu/students/timeschd/) on YYYY-MM-DD by NAME.",
-  "_how_to": "Copy this file to team_ece_spring2027.json, replace the example with real lecture sections (one entry per lecture section; skip quiz/lab sections), then run: python tools/build_sections.py",
-  "_courses_to_collect": ["MATH 124", "MATH 125", "MATH 126", "MATH 207", "MATH 208", "MATH 224", "AMATH 351", "AMATH 352", "PHYS 121", "PHYS 122", "PHYS 123", "CHEM 142", "BIOL 220", "CSE 121", "CSE 122", "CSE 123", "CSE 163", "E E 201", "E E 215", "E E 241", "E E 242", "E E 271", "E E 393", "IND E 315", "STAT 390"],
-  "sections": [
-    {"code": "MATH 126", "section": "A", "line_number": "00000", "time": "MWF 9:30-10:20", "instructor": "Lastname, F."}
-  ]
-}
