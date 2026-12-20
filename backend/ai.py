@@ -27,7 +27,7 @@ REPLY_SCHEMA = {
             "properties": {"code": {"type": "string"}, "reason": {"type": "string"}},
             "required": ["code", "reason"], "additionalProperties": False}},
             "follow": {"type": "array", "items": {"type": "string"}},
-        "general_knowledge": {"type": "boolean"},,
+        "general_knowledge": {"type": "boolean"},
     },
     "required": ["title", "intro", "courses", "follow", "general_knowledge"],
     "additionalProperties": False,
