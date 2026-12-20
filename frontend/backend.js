@@ -199,6 +199,21 @@
   const followHTML = (label, items) => items && items.length
     ? `<div class="followup">${label}<br>${items.map(f => `<button data-follow="${esc(f)}">${esc(f)}</button>`).join('')}</div>` : '';
 
+  // Light Markdown for AI answers: **bold**, "- " bullet lists and paragraphs. Escapes everything first.
+  function mdLite(text) {
+    const inline = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    const out = []; let list = null;
+    for (const raw of String(text || '').split(/\n/)) {
+      const line = raw.trim();
+      const item = line.match(/^[-*•]\s+(.*)$/);
+      if (item) { (list = list || []).push(`<li>${inline(item[1])}</li>`); continue; }
+      if (list) { out.push(`<ul>${list.join('')}</ul>`); list = null; }
+      if (line) out.push(`<p>${inline(line)}</p>`);
+    }
+    if (list) out.push(`<ul>${list.join('')}</ul>`);
+    return out.join('');
+  }
+
   function renderBackendReply(r) {
     r.cards.forEach(upsert);
     const source = r.source === 'ai'
@@ -213,12 +228,12 @@
     const letters = (r.sections_plan && r.sections_plan.letters) || {};
     const notice = r.constraint_notice
       ? `<div class="constraint-notice"><b>⚠ ${esc(r.constraint_notice.text)}</b><div><button data-constraint="relax">${esc(r.constraint_notice.options[0])}</button><button data-constraint="keep">${esc(r.constraint_notice.options[1])}</button></div></div>` : '';
-    return generic + `<b>${esc(r.title)}</b><p class="answer-intro">${esc(r.intro)}</p>`
+    return generic + (r.title ? `<b class="answer-title">${esc(r.title)}</b>` : '') + `<div class="answer-intro">${mdLite(r.intro)}</div>`
       + (r.quarter_notice ? `<p class="advisor-caveat">ℹ ${esc(r.quarter_notice)}</p>` : '')
       + notice + credits
       + (r.workload_warning ? `<p class="advisor-caveat">⚠ ${esc(r.workload_warning)}</p>` : '')
       + r.cards.map(c => cardHTML({ code: c.code, reason: c.reason, fits: c.fits, warns: c.warns, sugg: letters[c.code] })).join('')
-      + `<p class="source-line">${esc(source)}</p>` + followHTML('Ask a follow-up:', r.follow);
+      + (r.cards.length || r.title ? `<p class="source-line">${esc(source)}</p>` : '') + followHTML('Ask a follow-up:', r.follow);
   }
 
   function scriptedReply(text) {   // Adeline's original replies, used when the backend is unreachable
@@ -235,7 +250,7 @@
     const loading = addMessage('<p class="answer-intro loading">Checking UW ECE courses and requirements…</p>', 'assistant');
     askBackend(text).then(r => {
       loading.remove();
-      history.push({ role: 'user', text }, { role: 'assistant', text: `${r.title}. ${r.intro}` });
+      history.push({ role: 'user', text }, { role: 'assistant', text: r.title ? `${r.title}. ${r.intro}` : r.intro });
       addMessage(renderBackendReply(r), 'assistant');
     }).catch(err => {
       loading.remove();
@@ -326,137 +341,4 @@
       for (const store of [localStorage, sessionStorage]) {
         Object.keys(store).filter(k => k.startsWith('huskyPath')).forEach(k => store.removeItem(k));
       }
-    } catch { /* storage blocked: nothing was saved */ }
-    location.reload();   // also clears the conversation, plan and chosen sections, which live only in memory
-  }
-
-  $('resetAll').addEventListener('click', () => {
-    openModal(`<span class="eyebrow">RESET</span><h2 id="modalTitle">Start over?</h2>
-      <p class="detail-text">This clears everything Husky Path has in this browser:</p>
-      <ul class="reset-list"><li>Your conversation with the assistant</li><li>Your name, major, courses and goals</li>
-        <li>Your preferences, draft plan and chosen sections</li></ul>
-      <p class="detail-text"><b>This can't be undone.</b></p>
-      <div class="reset-actions"><button type="button" class="secondary-action" id="resetCancel">Cancel</button>
-        <button type="button" class="primary reset-confirm" id="resetConfirm">Reset everything</button></div>`);
-    $('resetCancel').addEventListener('click', closeModal);
-    $('resetConfirm').addEventListener('click', resetEverything);
-    $('resetCancel').focus();   // safe default: Enter cancels
-  });
-
-  /* ---------- degree progress from the backend's ECE requirement checks ---------- */
-  const ICON = { done: '✓', in_progress: '◐', partial: '◐', missing: '○', not_tracked: '…' };
-  const STATUS = { done: 'Done', in_progress: 'In progress', partial: 'Partly done', missing: 'Still needed', not_tracked: 'Check DARS' };
-  const itemRow = i => `<li class="req-${i.status}"><span class="req-icon">${ICON[i.status] || '○'}</span><b>${esc(i.label)}</b> <small>${STATUS[i.status] || ''}${i.detail ? ' · ' + esc(i.detail) : ''}</small></li>`;
-
-  // "0 of 4 done · 1 in progress or partly done" so the summary matches the item statuses below it
-  const countText = items => {
-    const done = items.filter(i => i.status === 'done').length;
-    const going = items.filter(i => i.status === 'in_progress' || i.status === 'partial').length;
-    return `${done} of ${items.length} done` + (going ? ` · ${going} in progress or partly done` : '');
-  };
-  async function openDegreeReal() {
-    openModal('<span class="eyebrow">DEGREE PROGRESS</span><h2 id="modalTitle">Checking ECE requirements…</h2>', true);
-    try {
-      const res = await fetch(`${API}/check`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profile: profilePayload(), plan }) });
-      if (!res.ok) throw new Error();
-      const d = await res.json(), p = d.placement;
-      const groups = d.graduation.map(g => {
-        return `<details ${g.items.some(i => i.status === 'missing' || i.status === 'partial') ? 'open' : ''}><summary><b>${esc(g.group)}</b><span>${countText(g.items)}</span></summary><ul class="req-list">${g.items.map(itemRow).join('')}</ul></details>`;
-      }).join('');
-      $('modalBody').innerHTML = `<span class="eyebrow">DEGREE PROGRESS · ESTIMATE</span><h2 id="modalTitle">B.S. Electrical &amp; Computer Engineering</h2>
-        <p class="sample-banner">Calculated from the courses in your profile against UW ECE requirements (Autumn 2025+ rules). This is a planning estimate, not your DARS audit. Confirm with an ECE adviser.</p>
-        <details open><summary><b>${esc(p.label)}</b><span>${countText(p.items)} · ${esc(p.deadline)}</span></summary><ul class="req-list">${p.items.map(itemRow).join('')}</ul><p class="disclaimer">${esc(p.note)}</p></details>
-        ${groups}`;
-    } catch {
-      $('modalBody').innerHTML = '<span class="eyebrow">DEGREE PROGRESS</span><h2 id="modalTitle">Backend not reachable</h2><p class="detail-text">Start the Husky Path backend to see ECE progress. The fictional sample audit is shown instead.</p><button class="primary" id="showSampleAudit">Show sample audit</button>';
-      $('showSampleAudit').addEventListener('click', prevOpenDegree);
-    }
-  }
-  const prevOpenDegree = openDegree;
-  openDegree = openDegreeReal;
-  ['openDegree', 'navDegree'].forEach(id => {   // replace the buttons so they lose the old listeners
-    const old = $(id), fresh = old.cloneNode(true);
-    old.replaceWith(fresh);
-    fresh.addEventListener('click', openDegreeReal);
-  });
-
-  /* ---------- "Try a sample student": a fictional first-year who just finished Autumn quarter ---------- */
-  const SAMPLE = {
-    name: 'Sam (sample)', major: 'Engineering Undeclared, aiming for ECE', quarter: 'Spring 2027', credits: 15,
-    completed: 'GEN ST 199, ENGR 101, MATH 124 3.6, CSE 122 3.8, CHEM 142 3.4', in_progress: 'MATH 125, PHYS 121',
-    goals: 'Interested in embedded systems and robotics'
-  };
-  $('trySample').addEventListener('click', () => {
-    for (const [key, id] of Object.entries(profileField)) $(id).value = SAMPLE[key] ?? '';
-    $('studentForm').requestSubmit();          // same path as Save profile: stores it and refreshes the page
-    refreshPicker();
-    showView('chat');
-    notify('Sample student loaded: just finished Autumn quarter (fictional). Use Reset to clear.');
-  });
-
-  /* ---------- Course picker: tap first-year courses instead of typing or importing ---------- */
-  const PICK_GROUPS = [
-    ['Math', ['MATH 124', 'MATH 125', 'MATH 126', 'MATH 207', 'MATH 208']],
-    ['Physics & chemistry', ['PHYS 121', 'PHYS 122', 'PHYS 123', 'CHEM 142']],
-    ['Programming', ['CSE 121', 'CSE 122', 'CSE 123', 'CSE 142', 'CSE 143']],
-    ['Writing & first-year', ['ENGL 131', 'ENGR 101', 'GEN ST 199']]
-  ];
-  const codeKey = v => (v.match(/^(.*?\d{3}[A-Z]?)\b/i)?.[1] || v).toUpperCase().replace(/\s+/g, ' ').trim();
-  const entries = id => $(id).value.split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
-  const stateOf = code => entries('studentCompleted').some(v => codeKey(v) === code) ? 'done'
-    : entries('studentInProgress').some(v => codeKey(v) === code) ? 'now' : 'off';
-  const setList = (id, list) => { $(id).value = list.join(', '); };
-  function setState(code, state) {
-    const done = entries('studentCompleted'), now = entries('studentInProgress');
-    const keep = done.find(v => codeKey(v) === code);             // keeps a grade typed earlier (MATH 124 3.6)
-    setList('studentCompleted', [...done.filter(v => codeKey(v) !== code), ...(state === 'done' ? [keep || code] : [])]);
-    setList('studentInProgress', [...now.filter(v => codeKey(v) !== code), ...(state === 'now' ? [code] : [])]);
-  }
-  const NEXT = { off: 'done', done: 'now', now: 'off' };
-  const LABEL = { off: '', done: '✓ Done', now: '◐ Taking now' };
-  const picker = document.createElement('div');
-  picker.className = 'course-picker';
-  picker.innerHTML = `<div class="picker-head"><b>Quick pick: first-year courses</b>
-      <span class="field-help">Tap once = completed · twice = taking now · three times = remove. Add grades in the box below if you know them.</span></div>
-    ${PICK_GROUPS.map(([name, codes]) => `<div class="picker-group"><small>${name}</small><div class="picker-chips">${codes.map(c =>
-      `<button type="button" class="pick-chip" data-pick="${c}" aria-pressed="false">${c}<i></i></button>`).join('')}</div></div>`).join('')}`;
-  $('studentCompleted').closest('label').before(picker);
-  function refreshPicker() {
-    picker.querySelectorAll('[data-pick]').forEach(b => {
-      const st = stateOf(b.dataset.pick);
-      b.dataset.state = st;
-      b.setAttribute('aria-pressed', String(st !== 'off'));
-      b.querySelector('i').textContent = LABEL[st];
-      const title = COURSES[b.dataset.pick]?.title;
-      b.title = `${title ? title + ' · ' : ''}${st === 'off' ? 'Not taken' : LABEL[st].slice(2)}`;
-    });
-  }
-  const COURSES = {};
-  fetch(`${API}/courses`).then(r => r.ok ? r.json() : []).then(list => {
-    (Array.isArray(list) ? list : list.courses || []).forEach(c => { COURSES[c.code] = c; });
-    refreshPicker();
-  }).catch(() => {});
-  picker.addEventListener('click', e => {
-    const b = e.target.closest('[data-pick]');
-    if (!b) return;
-    setState(b.dataset.pick, NEXT[stateOf(b.dataset.pick)]);
-    refreshPicker();
-    $('profileSaved').textContent = 'Click Save profile to keep changes';
-  });
-  ['studentCompleted', 'studentInProgress'].forEach(id => $(id).addEventListener('input', refreshPicker));
-  $('confirmTranscript').addEventListener('click', refreshPicker);   // after a transcript import fills the boxes
-  const syncBeforePicker = syncProfile;
-  syncProfile = function () { syncBeforePicker(); refreshPicker(); };
-  // After Save profile: replace the import's "click Save profile" reminder and redraw the plan for the new quarter.
-  $('studentForm').addEventListener('submit', () => {
-    if (/Save profile/.test($('importStatus').textContent)) $('importStatus').textContent = '✓ Imported courses are saved to your profile.';
-    renderPlan();
-  });
-
-  // Shared with planner.js (alternatives and what-if planning).
-  window.HPX = { API, chosen, setSection, autoPick, upsert, hasSectionTimes, timeText, profilePayload,
-    noFriday, get SECTION_QUARTER() { return SECTION_QUARTER; }, noTimesText, esc, refreshReplies, history };
-
-  syncProfile(); renderPrefs(); renderPlan();
-})();
+    } catch { /* storage blocked: nothing was saved
