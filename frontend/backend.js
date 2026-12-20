@@ -216,7 +216,9 @@
 
   function renderBackendReply(r) {
     r.cards.forEach(upsert);
-    const source = r.source === 'ai'
+        const source = r.source === 'ai' && r.general
+      ? `General advice from Claude, not from UW data (${r.seconds}s). Check UW specifics in MyPlan, DARS or with an adviser.`
+      : r.source === 'ai'
       ? `Answered by AI from UW catalog data (${r.seconds}s). ${r.disclaimer}`
       : `AI is offline, so this answer comes from rule checks on UW catalog data. ${r.disclaimer}`;
     const generic = hasCourses() ? ''
@@ -233,7 +235,7 @@
       + notice + credits
       + (r.workload_warning ? `<p class="advisor-caveat">⚠ ${esc(r.workload_warning)}</p>` : '')
       + r.cards.map(c => cardHTML({ code: c.code, reason: c.reason, fits: c.fits, warns: c.warns, sugg: letters[c.code] })).join('')
-      + (r.cards.length || r.title ? `<p class="source-line">${esc(source)}</p>` : '') + followHTML('Ask a follow-up:', r.follow);
+      + (r.cards.length || r.title || r.general ? `<p class="source-line">${esc(source)}</p>` : '')+ followHTML('Ask a follow-up:', r.follow);
   }
 
   function scriptedReply(text) {   // Adeline's original replies, used when the backend is unreachable
