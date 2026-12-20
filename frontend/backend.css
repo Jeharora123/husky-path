@@ -1,0 +1,52 @@
+/* Styles for the parts added by backend.js */
+.real-course .rec-notes li.prereq{color:#5f5b6e;list-style:none}
+.source-line{margin:10px 0 0;font-size:11px;color:#8a8597}
+.req-list{list-style:none;padding:0 0 0 4px;margin:8px 0 12px}
+.req-list li{padding:5px 0;border-bottom:1px solid #f0edf5;font-size:13px}
+.req-list li small{color:#858294;margin-left:4px}
+.req-icon{display:inline-block;width:20px;font-weight:700}
+.req-done .req-icon{color:#438760}.req-in_progress .req-icon,.req-partial .req-icon{color:#b07d1a}
+.req-missing .req-icon{color:#b5403a}.req-not_tracked .req-icon{color:#8a8597}
+.switch-section{margin:4px 0 0;border:0;background:none;color:#4b2e83;font:600 11px 'DM Sans',sans-serif;cursor:pointer;padding:2px 0}
+.switch-section:hover{text-decoration:underline}
+table.sections td a{font-size:11px;margin-left:6px}
+.profile-nudge{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin-top:14px;padding:10px 14px;border:1px dashed #c9bfdc;border-radius:14px;background:rgba(255,255,255,.9);font-size:13px;color:#5f5b6e;text-align:center}
+.profile-nudge[hidden]{display:none}
+.profile-nudge button,.inline-link{border:0;background:none;color:#4b2e83;font-weight:700;cursor:pointer;padding:0;font:inherit;text-decoration:underline}
+.is-intro .profile-nudge{width:min(720px,100%);margin:16px auto 0}
+.reset-btn{border:1px solid #e3dcec;background:rgba(255,255,255,.85);color:#6e687e;border-radius:8px;padding:7px 11px;font:600 11px 'DM Sans',sans-serif;cursor:pointer;display:flex;align-items:center;gap:5px}
+.reset-btn:hover{color:#b5403a;border-color:#e8c3c0;background:#fff6f5}
+.reset-btn b{font-weight:600}
+.reset-list{margin:4px 0 10px;padding-left:20px;font-size:13px;color:#514c61;line-height:1.8}
+.reset-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.reset-actions .primary{margin:0}
+.reset-confirm{background:#b5403a}
+.reset-confirm:hover{background:#9a332e}
+@media(max-width:700px){.reset-btn b{display:none}.reset-btn{padding:6px 8px}}
+
+/* Try a sample student (top bar) */
+.sample-btn{border:1px solid #d9cfee;background:#f6f1ff;color:#4b2e83;border-radius:8px;padding:7px 11px;font:600 11px 'DM Sans',sans-serif;cursor:pointer;display:flex;align-items:center;gap:5px;margin-left:auto;margin-right:8px}
+.sample-btn:hover{background:#ece3fb;border-color:#c4b2e6}
+.sample-btn b{font-weight:600}
+@media(max-width:700px){.sample-btn b{display:none}.sample-btn{padding:6px 8px}}
+/* Quick-pick course chips (profile page) */
+.course-picker{border:1px solid #e6e0ef;border-radius:12px;padding:14px 16px;margin:4px 0 14px;background:#fbf9fe}
+.picker-head{display:flex;flex-direction:column;gap:3px;margin-bottom:10px}
+.picker-head b{font-size:13px;color:#2d2640}
+.picker-group{margin-top:8px}
+.picker-group small{display:block;font:600 10px 'DM Sans',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#8a8399;margin-bottom:5px}
+.picker-chips{display:flex;flex-wrap:wrap;gap:6px}
+.pick-chip{border:1px solid #ddd5ea;background:#fff;color:#514c61;border-radius:999px;padding:6px 11px;font:600 12px 'DM Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.pick-chip:hover{border-color:#b9a6dc}
+.pick-chip i{font-style:normal;font-weight:500;font-size:11px}
+.pick-chip[data-state=done],.pick-chip[data-state=done]:hover{background:#4b2e83;border-color:#4b2e83;color:#fff}
+.pick-chip[data-state=now],.pick-chip[data-state=now]:hover{background:#fff6dc;border-color:#e7c55b;color:#6b5210}
+
+/* Scope note, credit totals and constraint notice */
+.scope-note{font-size:11px;color:#6e687e;background:#f6f1ff;border:1px solid #e6dcf6;border-radius:8px;padding:8px 10px;margin:10px 0 0;line-height:1.55}
+.scope-note b{color:#4b2e83;font-size:11px}
+.credit-line{font-size:11px;color:#514c61;background:#f7f5fa;border-radius:8px;padding:8px 10px;margin:8px 0}
+.credit-line b{font-size:11px;color:#2d2640}
+.constraint-notice{border:1px solid #e7c55b;background:#fff9e8;border-radius:10px;padding:10px 12px;margin:8px 0}
+.constraint-notice b{font-size:11px;color:#6b5210;display:block;line-height:1.5}
+.constraint-notice button{border:1px solid #e0c36a;background:#fff;color:#6b5210;border-radius:15px;padding:6px 10px;margin:8px 6px 0 0;font:600 10px 'DM Sans',sans-serif;cursor:pointer}
