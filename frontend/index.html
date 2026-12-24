@@ -15,7 +15,7 @@
         <button class="nav-item" data-view="profile"><span class="nav-symbol">◫</span> My Courses <small>Import transcript</small></button>
         <button class="nav-item" data-view="schedule"><span class="nav-symbol">▦</span> My Schedule</button>
         <button class="nav-item" data-view="roadmap"><span class="nav-symbol">⇢</span> My Roadmap <small>4-year plan</small></button>
-        <button class="nav-item audit-nav" id="navDegree"><span class="nav-symbol">◉</span> Degree Progress <small>ECE estimate</small></button>
+        <button class="nav-item audit-nav" id="navDegree"><span class="nav-symbol">◉</span> Degree Progress <small>Estimate</small></button>
       </nav>
       <div class="rail-label recent-title">PLANNING</div>
       <button class="new-chat" id="newChat">＋ <span>New conversation</span></button>
@@ -27,13 +27,13 @@
         <section class="conversation">
           <div class="chat-head"><div><span class="eyebrow">QUARTER PLANNING</span><h1>Ask about your next step.</h1><p>Graduation requirements, course sequencing, and quarter planning — in one conversation.</p></div><span class="term">✿ Spring 2027</span></div>
           <div class="messages" id="messages" aria-live="polite">
-            <div class="welcome"><div class="assistant-avatar">✳</div><div class="bubble assistant"><b>Hi! What would you like help with?</b><p>Ask about ECE placement, prerequisites, and what to take next. Answers use UW course catalog data for Electrical &amp; Computer Engineering.</p><p class="scope-note"><b>Scope:</b> Husky Path covers the UW ECE major only. Engineering Undeclared students can use it to plan for ECE placement. Spring 2027 section times will be added once UW publishes the Time Schedule.</p><div class="starter-prompts"><button class="prompt">What should I take next quarter?</button><button class="prompt">What do I still need for ECE placement?</button><button class="prompt">Can I take E E 215 next quarter?</button></div></div></div>
+            <div class="welcome"><div class="assistant-avatar">✳</div><div class="bubble assistant"><b>Hi! What would you like help with?</b><p>Ask about prerequisites, requirements, and what to take next. Answers use UW course catalog data for Electrical &amp; Computer Engineering (ECE) and Computer Science (CS).</p><p class="scope-note"><b>Scope:</b> Husky Path covers the UW ECE and Allen School Computer Science majors. Engineering Undeclared students can use it to plan for ECE placement. Spring 2027 section times will be added once UW publishes the Time Schedule.</p><div class="starter-prompts"><button class="prompt">What should I take next quarter?</button><button class="prompt">What do I still need for ECE placement?</button><button class="prompt">Can I take E E 215 next quarter?</button></div></div></div>
             <div id="thread"></div>
           </div>
           <div class="composer-wrap"><div class="composer"><textarea id="messageInput" rows="1" placeholder="Ask about courses, requirements, or schedule preferences…" aria-label="Message the planning assistant"></textarea><button id="sendMessage" aria-label="Send message">↑</button></div><div class="composer-note"><span>↳</span> Prototype using UW catalog data for ECE. Confirm details in MyPlan, DARS, and with an adviser.</div></div>
         </section>
         <section class="full-page hidden" id="profilePage" aria-labelledby="profileHeading">
-          <div class="page-heading"><span class="eyebrow">MY COURSES</span><h1 id="profileHeading">Start with what you’ve taken.</h1><p>Import an unofficial transcript and review the detected classes, then personalize your plan.</p><p class="scope-note"><b>Scope:</b> requirement estimates are for the UW ECE major (Autumn 2025+ rules). If you are Engineering Undeclared, they show your progress toward ECE placement and the ECE degree.</p></div>
+          <div class="page-heading"><span class="eyebrow">MY COURSES</span><h1 id="profileHeading">Start with what you’ve taken.</h1><p>Import an unofficial transcript and review the detected classes, then personalize your plan.</p><p class="scope-note"><b>Scope:</b> requirement estimates are for the UW ECE major (Autumn 2025+ rules) or the Allen School Computer Science major (current requirements). Write "Computer Science" in Major for CS (add "direct admit" if you are one, or "planning to apply"); anything else uses ECE.</p></div>
           <section class="import-card" aria-labelledby="importHeading">
             <div class="import-heading"><div><span class="eyebrow">STEP 01 · IMPORT</span><h2 id="importHeading">Bring your coursework in</h2><p>PDF or .txt transcript · extracted locally in your browser · no upload to a server</p></div><span class="import-symbol" aria-hidden="true">↥</span></div>
             <label for="transcriptFile" class="upload-zone"><span class="upload-icon" aria-hidden="true">↑</span><strong>Choose unofficial transcript</strong><small>PDF (selectable text) or plain text · 10 MB max</small><input type="file" id="transcriptFile" accept=".pdf,.txt,application/pdf,text/plain"></label>
@@ -44,14 +44,14 @@
           </section>
           <div class="profile-section-label"><span class="eyebrow">STEP 02 · PERSONALIZE</span><h2>Your planning preferences</h2></div>
           <form id="studentForm" class="student-form">
-            <div class="field-row"><label>Preferred name<input id="studentName" maxlength="60" placeholder="Your name (optional)"></label><label>Major / program<input id="studentMajor" maxlength="100" placeholder="e.g. Engineering Undeclared, aiming for ECE (optional)"></label></div>
+            <div class="field-row"><label>Preferred name<input id="studentName" maxlength="60" placeholder="Your name (optional)"></label><label>Major / program<input id="studentMajor" maxlength="100" placeholder="e.g. Computer Science (direct admit), or Engineering Undeclared, aiming for ECE"></label></div>
             <div class="field-row"><label>Target quarter <span class="field-help">Section times when UW publishes them</span><select id="studentQuarter"><option>Spring 2027</option><option>Summer 2027</option><option>Autumn 2027</option><option>Winter 2028</option></select></label><label>Preferred credits<input id="studentCredits" type="number" min="1" max="25" required value="15"></label></div>
             <label>Completed courses <span class="field-help">Comma or newline separated UW course codes; add a grade after a code if you know it (MATH 124 3.5)</span><textarea id="studentCompleted" rows="3" placeholder="CSE 122, MATH 124"></textarea></label>
             <label>Courses in progress <span class="field-help">Courses you are taking this quarter</span><textarea id="studentInProgress" rows="2" placeholder="MATH 125, CSE 121"></textarea></label>
             <label>Interests and career goals<textarea id="studentGoals" rows="3" placeholder="Software engineering, interaction design, research..."></textarea></label>
             <div class="form-actions"><button class="primary action-primary" type="submit">Save profile</button><button class="secondary-action" type="button" id="backToChat">Back to assistant</button><span id="profileSaved" role="status"></span></div>
           </form>
-          <div class="info-note"><b>How this affects the demo</b><p>Your courses, target credits, goals and preferences are sent to the Husky Path backend, which checks prerequisites and ECE requirements and asks the AI for suggestions. Nothing is stored on the server. Results are planning estimates; confirm them in DARS and with an adviser.</p></div>
+          <div class="info-note"><b>How this affects the demo</b><p>Your courses, target credits, goals and preferences are sent to the Husky Path backend, which checks prerequisites and your major's requirements and asks the AI for suggestions. Nothing is stored on the server. Results are planning estimates; confirm them in DARS and with an adviser.</p></div>
         </section>
         <section class="full-page hidden" id="schedulePage" aria-labelledby="scheduleHeading">
           <div class="page-heading"><span class="eyebrow">WEEKLY SCHEDULE</span><h1 id="scheduleHeading">Make room for what matters.</h1><p>Draft timetable based on courses added in the assistant. Real UW courses use sections from the Time Schedule once we have them for your quarter; use "Switch section" in the plan to try another time.</p></div>
@@ -63,12 +63,13 @@
           <p class="disclaimer">Section times come from the UW Time Schedule via our team and may change. Not live registration information: verify SLNs, seats, and prerequisites in MyPlan.</p>
         </section>
         <section class="full-page hidden" id="roadmapPage" aria-labelledby="roadmapHeading">
-          <div class="page-heading"><span class="eyebrow">MY ROADMAP</span><h1 id="roadmapHeading">Every quarter, until graduation.</h1><p>Husky Path builds several complete plans from your courses, checks every prerequisite and ECE requirement (including gen-eds), and Claude compares them. Pick one, then drag courses to make it yours.</p></div>
+          <div class="page-heading"><span class="eyebrow">MY ROADMAP</span><h1 id="roadmapHeading">Every quarter, until graduation.</h1><p>Husky Path builds several complete plans from your courses, checks every prerequisite and requirement for your major, ECE or CS (including gen-eds), and Claude compares them. Pick one, then drag courses to make it yours.</p></div>
           <div class="rm-settings">
             <label>Start planning from<select id="rmStart"></select></label>
             <label>Graduate by<select id="rmGrad"></select></label>
             <label>Other credits <span class="field-help">AP, transfer, etc.</span><input id="rmExtra" type="number" min="0" max="120" value="0"></label>
             <label class="rm-check"><input id="rmSummers" type="checkbox"> Include summer quarters</label>
+            <label class="rm-check"><input id="rmLang" type="checkbox" checked> Foreign language already met <span class="field-help">(CS only; e.g. 2 years in high school)</span></label>
             <details class="rm-gened"><summary>Gen-eds you've already finished (credits)</summary><p>Only what isn't in your course list, e.g. a humanities class you took. Check your DARS audit if unsure.</p>
               <div class="rm-gened-grid"><label>A&amp;H<input id="rmAH" type="number" min="0" max="30" value="0"></label><label>SSc<input id="rmSSc" type="number" min="0" max="30" value="0"></label><label>Diversity<input id="rmDIV" type="number" min="0" max="10" value="0"></label><label>Writing (W)<input id="rmW" type="number" min="0" max="10" value="0"></label><label>Nat. science<input id="rmNSc" type="number" min="0" max="45" value="0"></label></div></details>
             <div class="rm-build-row"><button type="button" id="rmBuild">Build my roadmaps</button><small>Uses the courses in <b>My Courses</b>. Takes a few seconds.</small></div>
@@ -78,7 +79,7 @@
         </section>
         <aside class="context" id="context" aria-label="Your context">
           <div class="context-title"><div><span class="eyebrow">YOUR CONTEXT</span><h2 id="contextQuarter">Spring 2027</h2></div></div>
-          <div class="context-section"><div class="context-label">DEGREE PROGRESS <button id="openDegree">View details ↗</button></div><div class="major"><span class="major-icon">⌘</span><div><b id="contextMajor">Engineering Undeclared, aiming for ECE</b><small>Your profile · ECE requirements</small></div></div><p class="mini-note">Estimated from your profile against UW ECE requirements. Not your official DARS audit.</p></div>
+          <div class="context-section"><div class="context-label">DEGREE PROGRESS <button id="openDegree">View details ↗</button></div><div class="major"><span class="major-icon">⌘</span><div><b id="contextMajor">Engineering Undeclared, aiming for ECE</b><small>Your profile · major requirements</small></div></div><p class="mini-note">Estimated from your profile against UW requirements for your major. Not your official DARS audit.</p></div>
           <div class="context-section"><div class="context-label">YOUR PREFERENCES <button id="addPref">＋ Add preference</button></div><div id="prefChips"></div><p class="mini-note">Sent with each question to shape suggestions. Does not change MyPlan settings.</p></div>
           <div class="context-section"><div class="context-label">PLAN SO FAR <button id="clearPlan">Clear</button></div><div class="empty-plan" id="emptyPlan"><span>＋</span><p>No courses added yet.<br>Ask for options, then choose “Add to plan”.</p></div><div id="planItems"></div><div id="planSummary"></div></div>
           <div class="context-foot">UW catalog data (Nov 2026) · Not connected to MyPlan<br>Check prerequisites, restrictions, and seats with UW.</div>

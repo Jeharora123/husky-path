@@ -33,7 +33,7 @@
   const prevSync = syncProfile;
   syncProfile = function () {
     prevSync();
-    $('topbarQuarter').textContent = `${studentProfile.quarter} · UW ECE catalog data`;
+    $('topbarQuarter').textContent = `${studentProfile.quarter} · UW catalog data`;
     const name = (studentProfile.name || '').trim();
     $('profileName').textContent = name || 'Add your profile';
     $('profileInitial').textContent = (name[0] || '?').toUpperCase();
@@ -249,7 +249,7 @@
     if (!text) { $('messageInput').focus(); return; }
     addMessage(text, 'user');
     $('messageInput').value = ''; $('messageInput').style.height = 'auto';
-    const loading = addMessage('<p class="answer-intro loading">Checking UW ECE courses and requirements…</p>', 'assistant');
+    const loading = addMessage('<p class="answer-intro loading">Checking UW courses and requirements…</p>', 'assistant');
     askBackend(text).then(r => {
       loading.remove();
       history.push({ role: 'user', text }, { role: 'assistant', text: r.title ? `${r.title}. ${r.intro}` : r.intro });
@@ -372,7 +372,7 @@
     return `${done} of ${items.length} done` + (going ? ` · ${going} in progress or partly done` : '');
   };
   async function openDegreeReal() {
-    openModal('<span class="eyebrow">DEGREE PROGRESS</span><h2 id="modalTitle">Checking ECE requirements…</h2>', true);
+    openModal('<span class="eyebrow">DEGREE PROGRESS</span><h2 id="modalTitle">Checking requirements…</h2>', true);
     try {
       const res = await fetch(`${API}/check`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ profile: profilePayload(), plan }) });
@@ -381,12 +381,12 @@
       const groups = d.graduation.map(g => {
         return `<details ${g.items.some(i => i.status === 'missing' || i.status === 'partial') ? 'open' : ''}><summary><b>${esc(g.group)}</b><span>${countText(g.items)}</span></summary><ul class="req-list">${g.items.map(itemRow).join('')}</ul></details>`;
       }).join('');
-      $('modalBody').innerHTML = `<span class="eyebrow">DEGREE PROGRESS · ESTIMATE</span><h2 id="modalTitle">B.S. Electrical &amp; Computer Engineering</h2>
-        <p class="sample-banner">Calculated from the courses in your profile against UW ECE requirements (Autumn 2025+ rules). This is a planning estimate, not your DARS audit. Confirm with an ECE adviser.</p>
+      $('modalBody').innerHTML = `<span class="eyebrow">DEGREE PROGRESS · ESTIMATE</span><h2 id="modalTitle">${esc(d.program || 'B.S. Electrical & Computer Engineering')}</h2>
+        <p class="sample-banner">Calculated from the courses in your profile against UW ${d.major === 'cs' ? 'Computer Science requirements (current Allen School sheet)' : 'ECE requirements (Autumn 2025+ rules)'}. This is a planning estimate, not your DARS audit. Confirm with ${d.major === 'cs' ? 'Allen School advising' : 'an ECE adviser'}.</p>
         <details open><summary><b>${esc(p.label)}</b><span>${countText(p.items)} · ${esc(p.deadline)}</span></summary><ul class="req-list">${p.items.map(itemRow).join('')}</ul><p class="disclaimer">${esc(p.note)}</p></details>
         ${groups}`;
     } catch {
-      $('modalBody').innerHTML = '<span class="eyebrow">DEGREE PROGRESS</span><h2 id="modalTitle">Backend not reachable</h2><p class="detail-text">Start the Husky Path backend to see ECE progress. The fictional sample audit is shown instead.</p><button class="primary" id="showSampleAudit">Show sample audit</button>';
+      $('modalBody').innerHTML = '<span class="eyebrow">DEGREE PROGRESS</span><h2 id="modalTitle">Backend not reachable</h2><p class="detail-text">Start the Husky Path backend to see degree progress. The fictional sample audit is shown instead.</p><button class="primary" id="showSampleAudit">Show sample audit</button>';
       $('showSampleAudit').addEventListener('click', prevOpenDegree);
     }
   }

@@ -12,7 +12,7 @@
   const qIndex = n => { const [s, y] = String(n).split(' '); return Number(y) * 4 + SEASONS.indexOf(s); };
   const qName = i => `${SEASONS[i % 4]} ${Math.floor(i / 4)}`;
   const academicYear = n => { const i = qIndex(n); const y = Math.floor(i / 4); return SEASONS[i % 4] === 'Autumn' ? y : y - 1; };
-  const KIND = { course: 'Course', gen_ed: 'Gen-ed', nsc: 'Science', elective: 'ECE elective', prof: 'Prof. issues', capstone: 'Capstone', free: 'Free elective' };
+  const KIND = { course: 'Course', gen_ed: 'Gen-ed', nsc: 'Science', core: 'Major core', elective: 'Major elective', prof: 'Prof. issues', capstone: 'Capstone', free: 'Free elective' };
 
   let result = null;        // last /roadmap response
   let quarters = null;      // the plan being edited: [{name, items:[...]}]
@@ -30,7 +30,7 @@
   function options() {
     const n = id => Number($(id)?.value || 0);
     return {
-      start: $('rmStart').value, grad: $('rmGrad').value, summers: $('rmSummers').checked,
+      start: $('rmStart').value, grad: $('rmGrad').value, summers: $('rmSummers').checked, language_done: $('rmLang') ? $('rmLang').checked : true,
       gen_ed_done: { 'A&H': n('rmAH'), 'SSc': n('rmSSc'), 'DIV': n('rmDIV'), 'W': n('rmW'), 'NSc': n('rmNSc') },
       extra_credits: n('rmExtra')
     };
@@ -85,7 +85,7 @@
         <button type="button" data-use="${esc(p.id)}" ${p.id === planId ? 'disabled' : ''}>${p.id === planId ? 'Editing this plan' : 'Use this plan'}</button>
       </article>`;
     }).join('');
-    const src = result.advice_source === 'ai' ? 'Compared by Claude' : 'Compared by rule checks (AI offline)';
+    const src = (result.program ? `${result.program}. ` : '') + (result.advice_source === 'ai' ? 'Compared by Claude' : 'Compared by rule checks (AI offline)');
     $('rmOptions').innerHTML = `<div class="rm-advice">${md(adv.intro || '')}<small>${src}. Plans are built and checked by code against UW catalog data.</small></div>
       <div class="rm-cards">${cards}</div>`;
   }
@@ -174,7 +174,7 @@
       const c = await r.json();
       item = { id: `${c.code}#${Date.now()}`, code: c.code, title: c.title, credits: c.credits, kind: 'course', requirement: c.requirement || 'Added by you', notes: [] };
     } catch {
-      item = { id: `${code}#${Date.now()}`, code: null, title: code, credits: 5, kind: 'free', requirement: 'Added by you (not in our ECE data; counted as 5 credits)', notes: [] };
+      item = { id: `${code}#${Date.now()}`, code: null, title: code, credits: 5, kind: 'free', requirement: 'Added by you (not in our course data; counted as 5 credits)', notes: [] };
     }
     let dst = quarters.find(x => x.name === to);
     if (!dst) { dst = { name: to, items: [] }; quarters.push(dst); quarters.sort((a, b) => qIndex(a.name) - qIndex(b.name)); }
@@ -238,6 +238,7 @@
         if (saved.start) $('rmStart').value = saved.start;
         if (saved.grad) $('rmGrad').value = saved.grad;
         $('rmSummers').checked = !!saved.summers;
+        if ($('rmLang')) $('rmLang').checked = saved.language_done !== false;
         const g = saved.gen_ed_done || {};
         [['rmAH', 'A&H'], ['rmSSc', 'SSc'], ['rmDIV', 'DIV'], ['rmW', 'W'], ['rmNSc', 'NSc']].forEach(([id, k]) => { $(id).value = g[k] || 0; });
         $('rmExtra').value = saved.extra_credits || 0;

@@ -199,7 +199,7 @@
   async function ensureCourse(code) {
     if (isReal(code)) return course(code);
     const r = await fetch(`${X.API}/courses/${encodeURIComponent(code)}`);
-    if (!r.ok) throw new Error(`${code} is not in our ECE course data.`);
+    if (!r.ok) throw new Error(`${code} is not in our UW course data.`);
     const d = await r.json();
     X.upsert({ code: d.code, title: d.title, credits: d.credits === d.credits_max ? d.credits : `${d.credits}-${d.credits_max}`,
       reqLabel: d.requirement, reason: '', description: d.description, prereq_text: d.prereq_text, url: d.url,
@@ -240,7 +240,7 @@
         : `<button type="button" class="act-primary" data-alt-add="${esc(a.code)}">＋ Add ${esc(a.code)}</button>`;
       return `<article class="pl-alt"><div class="pl-alt-head"><b>${esc(a.code)} · ${esc(a.title)}</b><span>${esc(a.credits)} credits</span></div>
         <div>${prereqBadge(a)} ${fit}</div><div class="pl-actions">${main}</div>
-        <details class="pl-more"><summary>More details</summary><small class="pl-detail">Counts toward ${esc(a.requirement)}. The UW ECE requirement lists ${esc(a.code)} as an “or” option, so it can count instead of ${esc(code)}.</small>
+        <details class="pl-more"><summary>More details</summary><small class="pl-detail">Counts toward ${esc(a.requirement)}. The UW requirement lists ${esc(a.code)} as an “or” option, so it can count instead of ${esc(code)}.</small>
           ${prereqDetail(a)}${best ? `<small class="pl-detail">Section ${esc(best.section)} · ${esc(secShort(best))} · ${esc(best.instructor)}</small>` : ''}</details></article>`;
     }).join('');
     const offered = course(code)?.offered;
@@ -248,7 +248,7 @@
       <h2 id="modalTitle">Instead of ${esc(code)} · ${esc(d.course.title)}</h2>${constraintsLine()}
       ${inPlan && times && secsOf(code).length > 1 ? `<div class="pl-same"><span>Keep ${esc(code)} at a different time?</span><button type="button" class="act-secondary" data-findsec="${esc(code)}">Find another section</button></div>` : ''}
       <h3 class="pl-h">Courses that meet the same requirement</h3>
-      ${altCards || `<p class="pl-none">No other course meets this requirement in our data. Courses aren't substitutes unless the UW ECE requirement rules list them.</p>`}
+      ${altCards || `<p class="pl-none">No other course meets this requirement in our data. Courses aren't substitutes unless the UW requirement rules list them.</p>`}
       <details class="pl-more"><summary>Take it later instead</summary><p class="detail-text">You could take ${esc(code)} in a later quarter${offered ? `; it's usually offered ${esc(quartersText(offered))} (catalog pattern, not confirmed)` : ''}. Check which courses need it first.</p></details>
       <p class="disclaimer">${esc(dataNote())} Nothing changes in your draft until you choose an action.</p>`;
   }
@@ -291,7 +291,7 @@
         if (sc.plan.includes(op.code)) sc.plan = sc.plan.filter(c => c !== op.code);
         else notes.push(`${op.code} isn't in your draft, so there's nothing to remove.`);
       } else if (op.op === 'add') {
-        try { await ensureCourse(op.code); } catch { notes.push(`${op.code} isn't in our ECE course data.`); continue; }
+        try { await ensureCourse(op.code); } catch { notes.push(`${op.code} isn't in our UW course data.`); continue; }
         if (sc.plan.includes(op.code)) { notes.push(`${op.code} is already planned.`); continue; }
         sc.plan.push(op.code); delete sc.chosen[op.code]; pickIn(sc, op.code);
       } else if (op.op === 'section') {
@@ -319,13 +319,13 @@
   async function compareHTML(base, sc) {
     try {
       const r = await post('/compare', { draft: base.plan, scenario: sc.plan });
-      const grp = g => (/^ECE/.test(g) ? g : `ECE ${g}`);
+      const grp = g => g;
       const req = r.requirement_changes.map(ch => ch.change === 'advanced'
         ? `<li>${badge('ok', 'advances')} ${esc(grp(ch.group))}: ${esc(ch.label)}</li>`
         : `<li>${badge('bad', 'no longer covered')} ${esc(grp(ch.group))}: still needs ${esc(ch.label)}</li>`).join('');
       const pre = r.scenario.courses.filter(c => !c.already_taken && c.prereq !== 'ready').map(c => `<li>${esc(c.code)}: ${prereqBadge(c)}${prereqDetail(c)}</li>`).join('');
       const taken = r.scenario.courses.filter(c => c.already_taken).map(c => `<li>${esc(c.code)}: ${badge('bad', 'Already completed or in progress')}</li>`).join('');
-      return (req || '<li>ECE requirements: no change from your draft.</li>') + (pre || '<li>Prerequisites: met for every course here (based on what you entered).</li>') + taken;
+      return (req || '<li>Requirements: no change from your draft.</li>') + (pre || '<li>Prerequisites: met for every course here (based on what you entered).</li>') + taken;
     } catch { return '<li>Requirement check unavailable (backend not reachable).</li>'; }
   }
   // Put a finished scenario into the real draft (only after the student confirms).
@@ -390,7 +390,7 @@
             <label>Credit limit <input type="number" min="1" max="25" value="${scen.limit}" data-scen-limit></label><small>Only for this preview; your saved preferences don't change.</small></div></section>
         <section><h3>What changes</h3><ul class="pl-changes">${changes.length ? changes.map(ch => `<li><b>${ch.sign}</b> ${esc(ch.text)}</li>`).join('') : '<li>No changes from your draft yet.</li>'}</ul>
           ${issues.length ? `<div class="pl-issues">${issues.map(it => `<p class="pl-issue-line ${it.type}">⚠ ${esc(it.text)}${it.fixes[0] ? ` <button type="button" class="act-link" data-scen-fix="${esc(it.fixes[0].code)}|${esc(it.fixes[0].sec.section)}">Try ${esc(it.fixes[0].code)} section ${esc(it.fixes[0].sec.section)}</button>` : ''}</p>`).join('')}</div>` : ''}
-          <ul class="pl-checks" id="scenReq"><li>Checking ECE requirements…</li></ul>
+          <ul class="pl-checks" id="scenReq"><li>Checking requirements…</li></ul>
           <details class="pl-more"><summary>Your current draft</summary><ul class="pl-changes">${base.plan.length ? base.plan.map(c => { const s = secBy(c, base.chosen[c]); return `<li>${esc(c)}${s && times ? ` · section ${esc(s.section)} · ${esc(secShort(s))}` : ''}</li>`; }).join('') : '<li>Empty</li>'}</ul></details></section>
       </div>
       ${confirming ? `<div class="pl-confirm" role="alertdialog" aria-labelledby="confirmTitle"><b id="confirmTitle">Apply this preview to your draft?</b>
@@ -467,7 +467,7 @@
       <ul class="pl-changes">${changes.map(ch => `<li><b>${ch.sign}</b> ${esc(ch.text)}</li>`).join('') || '<li>No course changes.</li>'}
         ${rules.map(r => `<li><b>⚙</b> ${esc(r)}</li>`).join('')}${notes.map(n => `<li class="wi-note">ℹ ${esc(n)}</li>`).join('')}</ul>
       ${issues.length ? `<div class="pl-issues">${issues.map(it => `<p class="pl-issue-line ${it.type}">⚠ ${esc(it.text)}${it.none ? ` ${esc(it.none)}` : ''}</p>`).join('')}</div>` : ''}
-      <ul class="pl-checks" data-wi-checks><li>Checking ECE requirements…</li></ul>
+      <ul class="pl-checks" data-wi-checks><li>Checking requirements…</li></ul>
       <div class="wi-actions">${changes.length ? wiActions(id) : `<button type="button" class="act-secondary" data-wi-open="${id}">Edit in What-if</button><button type="button" class="act-link" data-wi-discard="${id}">Discard</button>`}</div>
       <p class="wi-foot">Your draft hasn't changed. ${esc(dataNote())}</p></div>`;
     const el = addMessage(html, 'assistant');
