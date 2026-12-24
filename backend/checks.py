@@ -18,7 +18,16 @@ def _load(name: str):
 
 
 COURSES: dict[str, dict] = {c["code"]: c for c in _load("ece_courses.json")["courses"]}
-REQUIREMENTS: dict = _load("ece_requirements.json")
+ECE_CODES: set[str] = set(COURSES)          # the original ECE dataset (used for the ECE AI prompt)
+import cse_data  # noqa: E402  (all undergraduate CSE courses + STAT 391, BIOL 180, from the UW catalog)
+
+for _c in cse_data.build()["courses"]:
+    COURSES.setdefault(_c["code"], _c)
+REQUIREMENTS: dict = _load("ece_requirements.json")   # ECE (kept as the default program)
+REQUIREMENTS.setdefault("key", "ece")
+REQUIREMENTS.setdefault("short", "ECE")
+REQUIREMENTS.setdefault("adviser", "an ECE adviser (undergradece@uw.edu)")
+MAJORS: dict[str, dict] = {"ece": REQUIREMENTS, "cs": _load("cs_requirements.json")}
 SAMPLE_PLAN: dict = _load("ece_sample_plan.json")
 # The quarter Husky Path plans for. Section times are used only if we have that quarter's Time Schedule
 # in data/sections_<quarter>.json (e.g. sections_spring2027.json, built by tools/build_sections.py).
@@ -77,6 +86,7 @@ class Student:
     in_major: bool = False  # admitted/placed into ECE (otherwise: working toward placement)
     target_quarter: str | None = None
     taking_now: list[str] = field(default_factory=list)  # every in-progress course as entered, repeats included
+    major: str = "ece"   # "ece" or "cs": which program's requirements apply
 
     def has(self, code: str, min_grade: float | None = None, include_in_progress: bool = False) -> bool:
         if code in self.completed:
@@ -125,10 +135,40 @@ def student_from_profile(profile: dict | None) -> Student:
         s.target_credits = 15
     s.target_quarter = (str(profile.get("quarter") or "").strip() or None)
     major = str(profile.get("major") or "").lower()
-    says_ece = bool(re.search(r"\bece\b|electrical", major))
-    not_yet = any(w in major for w in ("undeclared", "aiming", "pre-", "intended", "want"))
-    s.in_major = s.has("E E 215", include_in_progress=True) or (says_ece and not not_yet)
+    s.major = major_key(major)
+    not_yet = any(w in major for w in ("undeclared", "aiming", "pre-", "pre ", "intended", "want", "apply", "applying",
+                                       "planning to"))
+    if s.major == "cs":
+        s.in_major = "direct" in major or "admitted" in major or not not_yet
+    else:
+        says_ece = bool(re.search(r"\bece\b|electrical", major))
+        s.in_major = s.has("E E 215", include_in_progress=True) or (says_ece and not not_yet)
     return s
+
+
+def major_key(text: str) -> str:
+    """'Computer Science (direct admit)' -> 'cs'; anything else (ECE, Engineering Undeclared, blank) -> 'ece'."""
+    t = str(text or "").lower()
+    if re.search(r"computer\s*science|\bcs\b|allen school|\bcse\b", t) and "computer engineering" not in t:
+        return "cs"
+    return "ece"
+
+
+def reqs(s: Student | None = None) -> dict:
+    """The requirements of the student's program."""
+    return MAJORS.get(getattr(s, "major", "ece"), REQUIREMENTS)
+
+
+def placement_name(s: Student | None = None) -> str:
+    return "Allen School application" if getattr(s, "major", "ece") == "cs" else "ECE placement"
+
+
+def is_major_course(code: str, s: Student | None = None) -> bool:
+    """Courses that need admission/placement into the student's major first."""
+    if getattr(s, "major", "ece") == "cs":
+        r = MAJORS["cs"]
+        return code.startswith("CSE ") and _level(code) >= 300 and code not in r["non_major_courses"]
+    return code.startswith("E E ") or _level(code) >= 300
 
 
 # ---------------------------------------------------------------- prerequisites
@@ -160,7 +200,7 @@ def prereq_status(code: str, s: Student, planned: set[str] | None = None) -> dic
         return {"code": code, "status": "unknown_course", "missing": [], "notes": [
             f"{code} is not in our ECE dataset, so its prerequisites can't be checked."]}
     future = Student(completed=dict(s.completed), in_progress=set(),
-                     english_comp_done=s.english_comp_done, target_credits=s.target_credits)
+                     english_comp_done=s.english_comp_done, target_credits=s.target_credits, major=s.major)
     for c in s.in_progress:
         future.completed.setdefault(c, None)
 
@@ -251,13 +291,30 @@ def _item_status(item: dict, s: Student) -> dict:
             result.update(status="in_progress")
         else:
             result.update(status="not_tracked", detail="Check your DARS audit; this demo doesn't track gen-ed categories.")
+    elif t == "pick_n":
+        r = reqs(s)
+        pool = list(r.get("core_courses", []))
+        if item.get("pool") == "core_or_capstone":
+            pool += r.get("capstones", [])
+        pool = [c for c in pool if _level(c) >= item.get("min_level", 0)]
+        done = [c for c in pool if s.has(c)]
+        ip = [c for c in pool if c in s.in_progress]
+        n = item["count"]
+        if len(done) >= n:
+            result.update(status="done", detail="Completed " + ", ".join(done[:n]))
+        elif len(done) + len(ip) >= n:
+            result.update(status="in_progress", detail=", ".join(ip) + " in progress")
+        elif done or ip:
+            result.update(status="partial", detail=f"{len(done)} of {n} done")
+        else:
+            result["detail"] = f"Choose {n} from the CSE core list"
     elif t in ("electives", "advisor"):
-        result.update(status="not_tracked", detail="Plan this with an ECE adviser.")
+        result.update(status="not_tracked", detail=f"Plan this with {reqs(s).get('adviser', 'an adviser')}.")
     return result
 
 
 def placement_progress(s: Student) -> dict:
-    p = REQUIREMENTS["placement"]
+    p = reqs(s)["placement"]
     items = [_item_status(i, s) for i in p["items"]]
     done = sum(i["status"] == "done" for i in items)
     return {"label": p["label"], "deadline": p["deadline"], "note": p["min_grade_note"],
@@ -270,7 +327,13 @@ def placement_summary(s: Student) -> dict:
     done = [i["label"] + (f" ({i['detail']})" if i["detail"] else "") for i in p["items"] if i["status"] == "done"]
     ip = [i["label"] + (f" ({i['detail']})" if i["detail"] else "") for i in p["items"] if i["status"] == "in_progress"]
     missing = [i["label"] for i in p["items"] if i["status"] not in ("done", "in_progress")]
-    if not missing and not ip:
+    if s.major == "cs" and s.in_major:
+        verdict = ("You're already in the CS major (direct admit or admitted), so you don't need to apply. "
+                   "These courses still count toward the degree.")
+    elif s.major == "cs":
+        verdict = ("All Allen School application courses are complete." if not missing and not ip else
+                   "Application courses still needed: " + "; ".join(missing + [x.split(" (")[0] for x in ip]) + ".")
+    elif not missing and not ip:
         verdict = "All placement requirements are complete."
     elif not missing:
         verdict = (f"All {p['total']} placement requirements will be complete once the in-progress courses finish "
@@ -283,7 +346,7 @@ def placement_summary(s: Student) -> dict:
 
 def graduation_progress(s: Student) -> list[dict]:
     return [{"group": grp["group"], "items": [_item_status(i, s) for i in grp["items"]]}
-            for grp in REQUIREMENTS["graduation"]]
+            for grp in reqs(s)["graduation"]]
 
 
 # ---------------------------------------------------------------- planning helpers
@@ -324,7 +387,34 @@ GRAD_LABEL = {c: grp["group"].split(" (")[0] for grp in REQUIREMENTS["graduation
               for c in (i.get("courses") or [x for o in i.get("options", []) for x in o])}
 
 
+def _cs_labels() -> dict[str, str]:
+    r = MAJORS["cs"]
+    out = {}
+    for grp in r["graduation"]:
+        label = grp["group"].split(" (")[0]
+        for item in grp["items"]:
+            for c in item.get("courses", []) + [x for o in item.get("options", []) for x in o]:
+                out.setdefault(c, label)
+    for c in r["core_courses"]:
+        out.setdefault(c, "CSE core course")
+    for c in r["capstones"]:
+        out.setdefault(c, "CSE capstone")
+    return out
+
+
+CS_LABEL = _cs_labels()
+CS_APPLY = {c for i in MAJORS["cs"]["placement"]["items"] for c in i.get("courses", [])}
+
+
 def requirement_label(code: str, s: Student | None = None) -> str:
+    if s is not None and s.major == "cs":
+        if not s.in_major and code in CS_APPLY:
+            return "Allen School application"
+        if code in CS_LABEL:
+            return CS_LABEL[code]
+        if code.startswith("CSE ") and _level(code) >= 400 and code not in MAJORS["cs"]["non_major_courses"]:
+            return "CSE senior elective"
+        return "Not a listed CS requirement"
     if s is not None and s.in_major and REQ_LABEL.get(code) == "ECE placement":
         return GRAD_LABEL.get(code, "ECE requirement")
     if code in REQ_LABEL:
@@ -345,17 +435,19 @@ def eligible_next(s: Student, limit: int = 12) -> list[dict]:
     """Placement and required courses the student still needs and is ready for next quarter,
     in sample-plan order (placement first)."""
     in_major = s.in_major
-    items = [("ECE placement", i) for i in REQUIREMENTS["placement"]["items"]]
-    items += [(grp["group"].split(" (")[0], i) for grp in REQUIREMENTS["graduation"] for i in grp["items"]]
+    r = reqs(s)
+    pname = placement_name(s)
+    items = [(pname, i) for i in r["placement"]["items"]]
+    items += [(grp["group"].split(" (")[0], i) for grp in r["graduation"] for i in grp["items"]]
     candidates = []
     for group_label, item in items:
         if item["type"] not in ("one_of", "all", "sequence"):
             continue
         if _item_status(item, s)["status"] in ("done", "in_progress"):
             continue
-        if group_label in ("Advanced ECE Electives", "Capstone"):
+        if group_label in ("Advanced ECE Electives", "Capstone", "CSE Core and Electives"):
             continue  # electives and capstone are planned with an adviser, later in the degree
-        placement_first = 0 if group_label == "ECE placement" else 1
+        placement_first = 0 if group_label == pname else 1
         if item["type"] == "sequence":
             # follow the option the student has started (or the first, standard one)
             opt = max(item["options"], key=lambda o: sum(s.has(c, include_in_progress=True) for c in o))
@@ -366,11 +458,11 @@ def eligible_next(s: Student, limit: int = 12) -> list[dict]:
         for code in pool:
             if code in s.completed or code in s.in_progress or code not in COURSES:
                 continue
-            if not in_major and (_level(code) >= 300 or code.startswith("E E ")):
-                continue  # E E and upper-division courses come after placement into the major
+            if not in_major and is_major_course(code, s):
+                continue  # major courses come after placement/admission into the major
             st = prereq_status(code, s)
             if st["status"] in ("met", "no_prereqs"):
-                candidates.append((placement_first, PLAN_ORDER.get(code, 99), code, f"{group_label}: {item['label']}"))
+                candidates.append((placement_first, plan_order(code, s), code, f"{group_label}: {item['label']}"))
                 if item["type"] == "one_of":
                     break  # one option per requirement is enough
     candidates = [(p, o, c, l) for p, o, c, l in sorted(candidates)]
@@ -383,6 +475,14 @@ def eligible_next(s: Student, limit: int = 12) -> list[dict]:
     return out[:limit]
 
 
+def plan_order(code: str, s: Student | None = None) -> int:
+    """Position in the program's typical order (ECE: official sample plan; CS: typical sequence, then level)."""
+    if getattr(s, "major", "ece") == "cs":
+        order = MAJORS["cs"].get("typical_order", [])
+        return order.index(code) if code in order else 20 + _level(code) // 10
+    return PLAN_ORDER.get(code, 99)
+
+
 def plan_year(code: str) -> int | None:
     """Year of the official sample plan in which this course appears (1-4), if it does."""
     idx = PLAN_ORDER.get(code)
@@ -393,6 +493,10 @@ def timing_note(code: str, s: Student) -> str | None:
     """A gentle warning when a course is far ahead of where the student is."""
     if s.in_major:
         return None
+    if s.major == "cs":
+        if is_major_course(code, s):
+            return "This is a CSE majors course: you can take it once you're admitted to the Allen School."
+        return None
     year = plan_year(code)
     if code.startswith("E E ") or _level(code) >= 300:
         when = f"year {year}" if year else "later in the degree"
@@ -401,9 +505,19 @@ def timing_note(code: str, s: Student) -> str | None:
 
 
 def eligible_electives(s: Student, limit: int = 25) -> list[dict]:
-    """300/400-level E E courses (and approved extras) the student is ready for now. In-major students only."""
+    """300/400-level E E courses (and approved extras) the student is ready for now. In-major students only.
+    For CS: CSE core courses and capstones the student is ready for."""
     if not s.in_major:
         return []
+    if s.major == "cs":
+        r = MAJORS["cs"]
+        out = []
+        for code in r["core_courses"] + r["capstones"]:
+            if code in s.completed or code in s.in_progress or code not in COURSES:
+                continue
+            if prereq_status(code, s)["status"] in ("met", "no_prereqs"):
+                out.append({"code": code, "title": COURSES[code]["title"], "capstone": code in r["capstones"]})
+        return out[:limit]
     extras = {"E E 233", "CSE 373", "CSE 374"}
     capstones = {"E E 436", "E E 437", "E E 449", "E E 461", "E E 475", "E E 478", "E E 497", "E E 498"}
     out = []
@@ -555,11 +669,12 @@ def section_notes(code: str, s: Student, avoid_friday: bool = False) -> tuple[li
 
 # ---------------------------------------------------------------- alternatives and what-if planning
 
-def _requirement_items():
+def _requirement_items(s: Student | None = None):
     """Every requirement item with its group name (placement first)."""
-    for item in REQUIREMENTS["placement"]["items"]:
-        yield "ECE placement", item
-    for grp in REQUIREMENTS["graduation"]:
+    r = reqs(s)
+    for item in r["placement"]["items"]:
+        yield placement_name(s), item
+    for grp in r["graduation"]:
         for item in grp["items"]:
             yield grp["group"].split(" (")[0], item
 
@@ -598,7 +713,7 @@ def requirement_alternatives(code: str, s: Student, plan: list[str] | None = Non
     plan = [p for p in (plan or []) if p != code]
     planned = set(plan)
     out, seen, labels = [], {code}, []
-    for group, item in _requirement_items():
+    for group, item in _requirement_items(s):
         if "type" not in item or code not in _item_courses(item):
             continue
         labels.append(f"{group}: {item['label']}")
@@ -619,7 +734,7 @@ def requirement_alternatives(code: str, s: Student, plan: list[str] | None = Non
             if opt["prereq"] == "future":
                 opt["kind"] = "future"
             out.append(opt)
-    me = _course_option(code, s, planned, "original", labels[0] if labels else "Not a listed ECE requirement") \
+    me = _course_option(code, s, planned, "original", labels[0] if labels else requirement_label(code, s)) \
         if code in COURSES else None
     return {"code": code, "course": me, "requirements": labels, "alternatives": out,
             "sections_quarter": SECTIONS_QUARTER, "target_quarter": s.target_quarter or PLANNING_QUARTER,
@@ -630,9 +745,10 @@ def plan_requirements(s: Student, codes: list[str]) -> dict:
     """Which requirement items a planned set of courses moves forward (treated as taken next quarter)."""
     future = Student(completed=dict(s.completed), in_progress=set(s.in_progress) | set(codes),
                      english_comp_done=s.english_comp_done, target_credits=s.target_credits,
-                     in_major=s.in_major, target_quarter=s.target_quarter, taking_now=list(s.taking_now))
+                     in_major=s.in_major, target_quarter=s.target_quarter, taking_now=list(s.taking_now),
+                     major=s.major)
     out = {}
-    for group, item in _requirement_items():
+    for group, item in _requirement_items(s):
         if "type" not in item:
             continue
         by = [c for c in codes if c in _item_courses(item)]

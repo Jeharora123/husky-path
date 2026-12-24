@@ -99,7 +99,7 @@ def course_card(code: str, reason: str, student: checks.Student, avoid_friday: b
     st = checks.prereq_status(code, student)
     fits, warns = [], []
     label = checks.requirement_label(code, student)
-    if label != "Not a listed ECE requirement":
+    if not label.startswith("Not a listed"):
         fits.append(f"Counts toward: {label}")
     if code in student.completed:
         warns.append("You've already completed this course.")
@@ -186,7 +186,8 @@ def shape_reply(raw: dict, student: checks.Student, source: str, avoid_friday: b
                     if cd["code"] not in student.completed and cd["code"] not in student.in_progress)
     allowed = {new_total, checks.current_load(student)["total_credits"]} | {checks.credits_of(cd["code"]) for cd in cards}
     cleaned = _clean_intro(intro, allowed)
-    if re.search(r"\b207\b", intro) and re.search(r"\b208\b", intro) and cleaned != intro and MATH_RULE not in cleaned:
+    if (student.major == "ece" and re.search(r"\b207\b", intro) and re.search(r"\b208\b", intro)
+            and cleaned != intro and MATH_RULE not in cleaned):
         cleaned = (cleaned + " " + MATH_RULE).strip()
     intro = cleaned or "Here are courses to consider."
     if dropped:
@@ -199,7 +200,7 @@ def shape_reply(raw: dict, student: checks.Student, source: str, avoid_friday: b
     general = bool(raw.get("general_knowledge")) and source == "ai"
     return {"title": title, "intro": intro, "cards": cards,
             "follow": follow, "source": source, "general": general,
-            "disclaimer": "Demo prototype. Confirm requirements in DARS/MyPlan and with an ECE adviser."}
+            "disclaimer": f"Demo prototype. Confirm requirements in DARS/MyPlan and with {checks.reqs(student)['adviser']}."}
 
 
 # ---------------------------------------------------------------- endpoints
@@ -225,7 +226,7 @@ def list_courses(search: str = ""):
 def get_course(code: str):
     norm = checks.normalize_code(code)
     if norm not in checks.COURSES:
-        raise HTTPException(404, f"{code} is not in our ECE course data.")
+        raise HTTPException(404, f"{code} is not in our UW course data.")
     return {**checks.COURSES[norm], "requirement": checks.requirement_label(norm),
             "sections": [{**s, "text": checks.section_text(s)} for s in checks.sections_for(norm)]}
 
@@ -233,7 +234,9 @@ def get_course(code: str):
 @app.post("/check")
 def check(req: CheckRequest):
     s = checks.student_from_profile(req.profile.model_dump())
-    return {"placement": checks.placement_progress(s),
+    r = checks.reqs(s)
+    return {"program": r["program"], "program_short": r["short"], "major": s.major, "in_major": s.in_major,
+            "placement": checks.placement_progress(s),
             "graduation": checks.graduation_progress(s),
             "eligible_next": checks.eligible_next(s),
             "plan": checks.check_plan(s, req.plan) if req.plan else None}
@@ -256,7 +259,7 @@ def alternatives(req: AlternativesRequest):
     """Courses that meet the same ECE requirement as `code` (by the requirement rules only)."""
     code = checks.normalize_code(req.code)
     if not code or code not in checks.COURSES:
-        raise HTTPException(404, f"{req.code} is not in our ECE course data.")
+        raise HTTPException(404, f"{req.code} is not in our UW course data.")
     s = checks.student_from_profile(req.profile.model_dump())
     plan = [c for c in (checks.normalize_code(p) for p in req.plan) if c]
     return checks.requirement_alternatives(code, s, plan)
@@ -300,7 +303,7 @@ def chat(req: ChatRequest, request: Request):
         context["draft_section_fix"] = {c: checks.section_text(x) for c, x in draft_fix.items()}
     started = time.monotonic()
     try:
-        raw = ai.call_model(ai.build_prompt(req.message, context, req.history))
+        raw = ai.call_model(ai.build_prompt(req.message, context, req.history, s.major))
         source = "ai"
     except ai.AIUnavailable as e:
         raw = ai.fallback_reply(req.message, context, str(e))
@@ -350,6 +353,7 @@ class RoadmapOptions(BaseModel):
     grad: str | None = Field(default=None, description="Target graduation quarter, e.g. 'Spring 2030'")
     summers: bool = False
     gen_ed_done: dict[str, float] = Field(default={}, description="Credits already done: {'A&H': 5, 'SSc': 0, 'DIV': 5, 'W': 0, 'NSc': 0}")
+    language_done: bool = Field(default=True, description="CS (Arts & Sciences): foreign language requirement already met")
     extra_credits: int | float = Field(default=0, description="AP/transfer/other credits not in the course list")
 
 
@@ -382,6 +386,8 @@ def build_roadmap(req: RoadmapRequest, request: Request):
     if roadmap.q_index(o.grad) < roadmap.q_index(o.start):
         raise HTTPException(400, "The graduation quarter must come after the start quarter.")
     result = roadmap.build_roadmaps(s, o)
+    result["program"] = checks.reqs(s)["program"]
+    result["major"] = s.major
     started = time.monotonic()
     result["advice_source"] = "rules"
     result["advice"] = ai.roadmap_fallback(result)

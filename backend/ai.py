@@ -100,6 +100,38 @@ Reply with JSON only, in exactly this shape:
 {"title": "...", "intro": "...", "courses": [{"code": "E E 215", "reason": "..."}], "follow": ["short follow-up question", "..."], "general_knowledge": false}
 """
 
+# The CS assistant uses the same rules with the program-specific parts swapped.
+_CS_SWAPS = [
+    ("who want to study Electrical and Computer Engineering (ECE).",
+     "in (or applying to) the Paul G. Allen School's Computer Science (CS) major."),
+    ("an adviser (undergradece@uw.edu for ECE; engradv@uw.edu for\n   Engineering advising)",
+     "an Allen School adviser (ugrad-adviser@cs.washington.edu)"),
+    ("""6. If the student is NOT yet placed in ECE ("in_major": false), focus on ECE placement courses and
+   math/science/programming. Do not recommend E E courses unless they ask about one by name; if they ask
+   about their interests (e.g. robotics), you may name relevant E E courses as "later" options in the intro text only.""",
+     """6. If the student is NOT yet admitted to the CS major ("in_major": false), focus on the Allen School application
+   courses (calculus, CSE 123/143, approved science, English composition). CSE 300/400-level majors courses need
+   admission first: do not recommend them unless asked by name, and then say they come after admission.
+   Direct-to-major students are already in the major ("in_major": true)."""),
+    ("""   ECE needs BOTH MATH 207 (or AMATH 351) AND MATH 208 (or AMATH 352); MATH 208 never replaces MATH 207, and
+   MATH 207 is a prerequisite for E E 215.""",
+     """   CS needs MATH 124-126 (or 134-136) and MATH 208 (MATH 136 waives MATH 208); CSE 311, 312, 331, 332 and 351 are
+   all required. CSE 331 is required, so it never counts as core or elective credit for CS. CSE 373/374 and
+   CSE 410-417 are NON-MAJOR courses: never suggest them to CS majors as replacements for 332/351 or as core courses."""),
+    ('"courses": [{"code": "E E 215", "reason": "..."}]', '"courses": [{"code": "CSE 311", "reason": "..."}]'),
+]
+
+
+def _rules_for(major: str) -> str:
+    if major != "cs":
+        return SYSTEM_RULES
+    text = SYSTEM_RULES
+    for old, new in _CS_SWAPS:
+        assert old in text, old[:60]
+        text = text.replace(old, new)
+    return text
+
+
 GREETING = re.compile(r"^\s*(hi|hii+|hey|hello|yo|sup|thanks|thank you|ty|good (morning|afternoon|evening))\b[\s!.?]*$", re.I)
 CODE_IN_TEXT = re.compile(r"\b([A-Za-z]{1,6}(?:\s?[A-Za-z]{1,2})?)\s?(\d{3})\b")
 
@@ -113,20 +145,25 @@ def mentioned_codes(text: str) -> list[str]:
     return found
 
 
-def _catalog_lines() -> str:
+def _in_catalog(code: str, major: str) -> bool:
+    if major == "cs":   # CS prompt: CSE, math, statistics and intro sciences (no E E courses)
+        return not code.startswith(("E E ", "IND E ", "ENGR "))
+    return code in checks.ECE_CODES
+
+
+def _catalog_lines(major: str = "ece") -> str:
     lines = []
     for c in checks.COURSES.values():
+        if not _in_catalog(c["code"], major):
+            continue
         cr = c["credits"] if c["credits"] == c["credits_max"] else f"{c['credits']}-{c['credits_max']}"
         off = f" | usually offered: {c['offered']}" if c.get("offered") else ""
         lines.append(f"{c['code']} | {c['title']} | {cr} cr | prereq: {c['prereq_text']}{off} | {c['description']}")
     return "\n".join(lines)
 
 
-CATALOG_TEXT = _catalog_lines()
-
-
-def _requirements_text() -> str:
-    r = checks.REQUIREMENTS
+def _requirements_text(major: str = "ece") -> str:
+    r = checks.MAJORS[major]
     p = r["placement"]
     lines = [f"Program: {r['program']}. {r['applies_to']}. Total {r['total_credits']} credits.",
              f"{p['label']}: " + "; ".join(i["label"] for i in p["items"]) + f". {p['deadline']}. {p['min_grade_note']}"]
@@ -139,10 +176,15 @@ def _requirements_text() -> str:
             parts.append(t)
         lines.append(f"{grp['group']}: " + "; ".join(parts))
     lines.append("Grade rules: " + "; ".join(f"{k}: {v}" for k, v in r["grade_rules"].items()))
+    if r.get("core_courses"):
+        lines.append("CSE core course list: " + ", ".join(r["core_courses"]))
+        lines.append("CSE capstones: " + ", ".join(r["capstones"]))
+        lines.append("Non-major courses (not for CS majors' core): " + ", ".join(r["non_major_courses"]))
     return "\n".join(lines)
 
 
-REQUIREMENTS_TEXT = _requirements_text()
+CATALOG_TEXT = _catalog_lines("ece")
+REQUIREMENTS_TEXT = _requirements_text("ece")
 
 
 def _draft_entry(code: str, letter: str | None, student: checks.Student) -> str:
@@ -164,6 +206,7 @@ def build_context(message: str, profile: dict, student: checks.Student, prefs: l
         "student": {
             "name": (profile or {}).get("name"),
             "major_or_goal": (profile or {}).get("major") or "Engineering Undeclared, aiming for ECE",
+            "program": checks.reqs(student)["program"],
             "target_quarter": student.target_quarter or checks.PLANNING_QUARTER,
             "target_credits": student.target_credits,
             "in_major": student.in_major,
@@ -195,9 +238,14 @@ def build_context(message: str, profile: dict, student: checks.Student, prefs: l
 
 STATIC_PROMPT = (f"{SYSTEM_RULES}\n\n=== ECE REQUIREMENTS (summary) ===\n{REQUIREMENTS_TEXT}\n\n"
                  f"=== COURSE CATALOG (only these courses exist for you) ===\n{CATALOG_TEXT}\n")
+STATIC_PROMPTS = {
+    "ece": STATIC_PROMPT,
+    "cs": (f"{_rules_for('cs')}\n\n=== CS REQUIREMENTS (summary) ===\n{_requirements_text('cs')}\n\n"
+           f"=== COURSE CATALOG (only these courses exist for you) ===\n{_catalog_lines('cs')}\n"),
+}
 
 
-def build_prompt(message: str, context: dict, history: list[dict] | None) -> dict:
+def build_prompt(message: str, context: dict, history: list[dict] | None, major: str = "ece") -> dict:
     """The fixed rules and catalog go in the system prompt (cached by Claude); the student's part goes in the message."""
     convo = ""
     for turn in (history or [])[-6:]:
@@ -208,7 +256,7 @@ def build_prompt(message: str, context: dict, history: list[dict] | None) -> dic
         f"=== RECENT CONVERSATION ===\n{convo or '(none)'}\n"
         f"=== STUDENT'S NEW MESSAGE ===\n{message}\n"
     )
-    return {"system": STATIC_PROMPT, "user": user}
+    return {"system": STATIC_PROMPTS.get(major, STATIC_PROMPT), "user": user}
 
 
 class AIUnavailable(Exception):
@@ -262,11 +310,14 @@ def call_model(prompt: dict | str, schema: dict | None = None, max_tokens: int =
 
 def fallback_reply(message: str, context: dict, reason: str) -> dict:
     """Rule-based answer used when the AI isn't connected or fails. Still uses the real checks."""
+    cs = "Computer Science" in str(context.get("student", {}).get("program", ""))
+    goal = "your **CS degree**" if cs else "**ECE placement**"
+    still = "What do I still need for my CS degree?" if cs else "What do I still need for ECE placement?"
     if GREETING.match(message or ""):
-        return {"title": "", "intro": "Hi! I can help you plan **ECE placement**, check **prerequisites**, and pick courses "
+        return {"title": "", "intro": f"Hi! I can help you plan {goal}, check **prerequisites**, and pick courses "
                                       "for next quarter. What would you like to know?",
                 "ai_error": reason, "courses": [],
-                "follow": ["What should I take next quarter?", "What do I still need for ECE placement?"]}
+                "follow": ["What should I take next quarter?", still]}
     asked = context["asked_about"]
     if asked:
         courses = [{"code": a["code"], "reason": (
@@ -278,13 +329,17 @@ def fallback_reply(message: str, context: dict, reason: str) -> dict:
         p = context["placement_status"]
         courses = [{"code": e["code"], "reason": f"Counts toward {e['requirement']}, and you meet its prerequisites."}
                    for e in context["eligible_next"][:3]]
-        intro = (f"You've finished {p['done_count']} of {p['total']} ECE placement requirements. {p['verdict']} "
-                 "These required courses are ones you're ready for next.")
+        what = "Allen School application courses" if cs else "ECE placement requirements"
+        if cs and context.get("student", {}).get("in_major"):
+            intro = "You're in the CS major. These required courses are ones you're ready for next."
+        else:
+            intro = (f"You've finished {p['done_count']} of {p['total']} {what}. {p['verdict']} "
+                     "These required courses are ones you're ready for next.")
         title = "Courses you're ready for next"
     return {"title": title, "intro": intro + " (The AI isn't connected right now, so this answer comes from rule checks only.)",
             "ai_error": reason,
             "courses": courses,
-            "follow": ["What do I still need for ECE placement?", "Can I take E E 215 next quarter?",
+            "follow": [still, "Can I take CSE 311 next quarter?" if cs else "Can I take E E 215 next quarter?",
                        "Build a balanced 15-credit quarter"]}
 
 
@@ -305,9 +360,10 @@ ROADMAP_SCHEMA = {
     "additionalProperties": False,
 }
 
-ROADMAP_RULES = """You are Husky Path, a course-planning assistant for UW students aiming for Electrical and Computer
-Engineering (ECE). You are given several multi-year roadmaps that were BUILT AND CHECKED BY CODE against UW catalog
-prerequisites, usual quarters offered and the ECE degree requirements. Your job is only to compare them for this student.
+ROADMAP_RULES = """You are Husky Path, a course-planning assistant for UW students. You are given several multi-year
+roadmaps for the student's program (named in "program") that were BUILT AND CHECKED BY CODE against UW catalog
+prerequisites, usual quarters offered and that program's degree requirements. Your job is only to compare them for this
+student.
 
 Rules:
 1. Never change, add or remove courses, and never invent course codes, quarters, credits or requirements. Only use the
@@ -338,7 +394,9 @@ def roadmap_brief(result: dict) -> list[dict]:
 
 def explain_roadmaps(result: dict, profile: dict) -> dict:
     """Claude compares the code-built plans. Raises AIUnavailable when Claude can't be reached."""
-    user = (f"=== STUDENT ===\n{json.dumps({k: profile.get(k) for k in ('name', 'major', 'goals', 'credits')})}\n\n"
+    student = {k: profile.get(k) for k in ('name', 'major', 'goals', 'credits')}
+    student["program"] = result.get("program")
+    user = (f"=== STUDENT ===\n{json.dumps(student)}\n\n"
             f"=== ROADMAPS (built by code) ===\n{json.dumps(roadmap_brief(result), separators=(',', ':'))}\n")
     data = call_model({"system": ROADMAP_RULES, "user": user}, ROADMAP_SCHEMA, max_tokens=1200)
     ids = {p["id"] for p in result["plans"]}
