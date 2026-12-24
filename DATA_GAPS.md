@@ -62,3 +62,11 @@ Please check these with the department:
 
 The team's first file (25 mostly Computer Science courses) wasn't used: it's cut off mid-file, and its
 prerequisites can't express "or".
+
+## Computer Science (added 2026-12-24)
+
+- **Application timing:** the Allen School's application dates for current UW students aren't in the data; the app says to check the Allen School site.
+- **Quarters offered** for most upper-division CSE courses come from the Allen School's *preliminary* 2026-27 teaching schedule, so later years are a pattern, not a promise.
+- **Senior electives outside CSE** (AMATH, MATH, STAT, INFO, LING, ...) are described in the requirement text but those courses aren't all in the course data.
+- **Computer Engineering and the CS Data Science option** are not added yet.
+

@@ -134,3 +134,14 @@ Each card has `code`, `title`, `credits`, `reason` (from the AI), `reqLabel`, `d
 On the **My Roadmap** page students pick a plan, then drag courses between quarters, move or remove them, and add courses. Each edit is re-checked by `POST /roadmap/check`.
 
 Endpoints: `POST /roadmap` (build + compare) and `POST /roadmap/check` (check an edited plan). Tests: `backend/test_roadmap.py`.
+
+## Computer Science (Allen School)
+
+Husky Path also supports the **B.S. in Computer Science**. Write "Computer Science" in the Major field (add "direct admit" if you are one, or "planning to apply"); anything else uses ECE. The chat, degree progress and My Roadmap then follow the CS rules.
+
+- **Courses:** all 90 undergraduate CSE courses (plus STAT 391 and BIOL 180) from the UW catalog, read 2026-12-24, in `backend/cse_data.py`. Prerequisites are parsed from the catalog text and tested.
+- **Quarters offered:** from the Allen School's preliminary 2026-27 teaching schedule when the catalog doesn't list them.
+- **Requirements:** `backend/data/cs_requirements.json`, from the current CS requirement sheet (REV. 9/2023): MATH 124-126 + MATH 208, one approved science, CSE 123/143, CSE 311/312/331/332/351, four 400-level core + two more core + one core or capstone, 33 CSE core/elective credits, and College of Arts & Sciences gen-eds (A&H 20, SSc 20, NSc 20, +15 any area, 10 W, 5 DIV, foreign language).
+- **Pre-majors:** CSE majors courses are only planned after the Allen School application courses are done; admission is not guaranteed.
+- Tests: `backend/test_cs.py`.
+
