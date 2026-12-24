@@ -23,6 +23,7 @@ load_dotenv(Path(__file__).parent / ".env")
 
 import ai  # noqa: E402  (load .env before reading keys)
 import checks  # noqa: E402
+import roadmap  # noqa: E402
 
 app = FastAPI(title="Husky Path backend", version="0.1.0",
               description="Demo prototype. Course data from the UW catalog; always confirm in MyPlan and with an adviser.")
@@ -340,6 +341,76 @@ def chat(req: ChatRequest, request: Request):
         reply["workload_warning"] = (f"These courses add up to {total} credits, more than your ~{s.target_credits}-credit "
                                      "target. Pick the ones that matter most for placement.")
     return reply
+
+
+# ---------------------------------------------------------------- roadmaps
+
+class RoadmapOptions(BaseModel):
+    start: str | None = Field(default=None, description="First quarter to plan, e.g. 'Spring 2027' (default: planning quarter)")
+    grad: str | None = Field(default=None, description="Target graduation quarter, e.g. 'Spring 2030'")
+    summers: bool = False
+    gen_ed_done: dict[str, float] = Field(default={}, description="Credits already done: {'A&H': 5, 'SSc': 0, 'DIV': 5, 'W': 0, 'NSc': 0}")
+    extra_credits: int | float = Field(default=0, description="AP/transfer/other credits not in the course list")
+
+
+class RoadmapRequest(BaseModel):
+    profile: Profile = Profile()
+    options: RoadmapOptions = RoadmapOptions()
+    explain: bool = True
+
+
+class RoadmapCheckRequest(BaseModel):
+    profile: Profile = Profile()
+    options: RoadmapOptions = RoadmapOptions()
+    quarters: list[dict] = Field(default=[], description="[{name: 'Spring 2027', items: [{id, code, title, credits, kind}]}]")
+
+
+def _roadmap_inputs(profile: Profile, options: RoadmapOptions):
+    s = checks.student_from_profile(profile.model_dump())
+    raw = options.model_dump()
+    raw["start"] = raw.get("start") or s.target_quarter or checks.PLANNING_QUARTER
+    try:
+        return s, roadmap.options_from(raw)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.post("/roadmap")
+def build_roadmap(req: RoadmapRequest, request: Request):
+    """Several complete multi-year plans (built and checked by code); Claude compares them for the student."""
+    s, o = _roadmap_inputs(req.profile, req.options)
+    if roadmap.q_index(o.grad) < roadmap.q_index(o.start):
+        raise HTTPException(400, "The graduation quarter must come after the start quarter.")
+    result = roadmap.build_roadmaps(s, o)
+    started = time.monotonic()
+    result["advice_source"] = "rules"
+    result["advice"] = ai.roadmap_fallback(result)
+    if req.explain:
+        try:
+            check_limit(request)
+        except HTTPException:
+            req.explain = False   # over the AI limit: show the rule-based comparison instead
+    if req.explain:
+        try:
+            result["advice"] = ai.explain_roadmaps(result, req.profile.model_dump())
+            result["advice_source"] = "ai"
+        except ai.AIUnavailable as e:
+            result["ai_error"] = str(e)
+    result["seconds"] = round(time.monotonic() - started, 1)
+    return result
+
+
+@app.post("/roadmap/check")
+def check_roadmap(req: RoadmapCheckRequest):
+    """Re-check a roadmap the student edited: order, quarters offered, loads and missing requirements."""
+    s, o = _roadmap_inputs(req.profile, req.options)
+    try:
+        for q in req.quarters:
+            roadmap.q_index(q.get("name", ""))
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    quarters = sorted([q for q in req.quarters if q.get("items")], key=lambda q: roadmap.q_index(q["name"]))
+    return roadmap.check_roadmap(s, o, quarters)
 
 
 # Serve the Husky Path front end at http://127.0.0.1:8000/ (the repo's frontend/ folder by default;

@@ -215,7 +215,7 @@ class AIUnavailable(Exception):
     pass
 
 
-def call_model(prompt: dict | str) -> dict:
+def call_model(prompt: dict | str, schema: dict | None = None, max_tokens: int = 1500) -> dict:
     """Send the prompt to Claude and return the parsed JSON reply."""
     key = os.getenv("ANTHROPIC_API_KEY", "").strip()
     if not key:
@@ -226,9 +226,9 @@ def call_model(prompt: dict | str) -> dict:
         prompt = {"system": "", "user": prompt}
     body = {
         "model": model,
-        "max_tokens": 1500,
+        "max_tokens": max_tokens,
         "messages": [{"role": "user", "content": prompt["user"]}],
-        "output_config": {"format": {"type": "json_schema", "schema": REPLY_SCHEMA}},
+        "output_config": {"format": {"type": "json_schema", "schema": schema or REPLY_SCHEMA}},
     }
     if prompt.get("system"):
         # The rules + catalog are the same for every question, so Claude can cache them (cheaper and faster).
@@ -286,3 +286,76 @@ def fallback_reply(message: str, context: dict, reason: str) -> dict:
             "courses": courses,
             "follow": ["What do I still need for ECE placement?", "Can I take E E 215 next quarter?",
                        "Build a balanced 15-credit quarter"]}
+
+
+# ---------------------------------------------------------------- roadmaps (multi-year plans)
+
+ROADMAP_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "intro": {"type": "string"},
+        "recommended": {"type": "string"},
+        "plans": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"id": {"type": "string"}, "best_for": {"type": "string"},
+                           "watch_out": {"type": "string"}},
+            "required": ["id", "best_for", "watch_out"], "additionalProperties": False}},
+    },
+    "required": ["intro", "recommended", "plans"],
+    "additionalProperties": False,
+}
+
+ROADMAP_RULES = """You are Husky Path, a course-planning assistant for UW students aiming for Electrical and Computer
+Engineering (ECE). You are given several multi-year roadmaps that were BUILT AND CHECKED BY CODE against UW catalog
+prerequisites, usual quarters offered and the ECE degree requirements. Your job is only to compare them for this student.
+
+Rules:
+1. Never change, add or remove courses, and never invent course codes, quarters, credits or requirements. Only use the
+   facts in the plans and their summaries.
+2. "intro": 2-3 short sentences. Put the key comparison in **bold**. Mention the student's goals or interests if given.
+3. "recommended": the id of the plan that best fits the student's stated goals and preferences (e.g. a student who
+   wants research or internships may prefer lighter quarters; one who wants to finish fast may prefer graduating early).
+   If nothing is stated, prefer "balanced".
+4. For every plan: "best_for" = one sentence on who it suits; "watch_out" = one sentence on its main trade-off,
+   using its numbers (heaviest quarter, summers used, graduation quarter, issues).
+5. Placeholder slots (gen-eds, electives, capstone) are chosen with an adviser; say so if it matters. This is a demo,
+   not an official UW plan.
+"""
+
+
+def roadmap_brief(result: dict) -> list[dict]:
+    """A compact view of each plan for the prompt."""
+    out = []
+    for p in result["plans"]:
+        out.append({
+            "id": p["id"], "name": p["name"], "about": p["about"], "summary": p["summary"],
+            "issues": [i["text"] for i in p["issues"]][:5],
+            "quarters": [{"q": q["name"], "credits": q["credits"],
+                          "courses": [x["code"] or x["title"] for x in q["items"]]} for q in p["quarters"]],
+        })
+    return out
+
+
+def explain_roadmaps(result: dict, profile: dict) -> dict:
+    """Claude compares the code-built plans. Raises AIUnavailable when Claude can't be reached."""
+    user = (f"=== STUDENT ===\n{json.dumps({k: profile.get(k) for k in ('name', 'major', 'goals', 'credits')})}\n\n"
+            f"=== ROADMAPS (built by code) ===\n{json.dumps(roadmap_brief(result), separators=(',', ':'))}\n")
+    data = call_model({"system": ROADMAP_RULES, "user": user}, ROADMAP_SCHEMA, max_tokens=1200)
+    ids = {p["id"] for p in result["plans"]}
+    data["plans"] = [x for x in data.get("plans", []) if x.get("id") in ids]
+    if data.get("recommended") not in ids:
+        data["recommended"] = result["plans"][0]["id"]
+    return data
+
+
+def roadmap_fallback(result: dict) -> dict:
+    """Plain comparison without AI."""
+    plans = []
+    for p in result["plans"]:
+        sm = p["summary"]
+        extra = f", {sm['summers']} summer quarter(s)" if sm["summers"] else ""
+        plans.append({"id": p["id"], "best_for": p["about"],
+                      "watch_out": f"Graduates {sm['graduation']}; heaviest quarter {sm['max_load']} credits{extra}."})
+    return {"intro": f"Here are **{len(plans)} roadmaps** built from UW catalog rules. Compare them, pick one, "
+                     "then move courses around to make it yours.",
+            "recommended": result["plans"][0]["id"] if result["plans"] else "", "plans": plans}
