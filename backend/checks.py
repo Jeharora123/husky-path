@@ -419,7 +419,9 @@ def requirement_label(code: str, s: Student | None = None) -> str:
             return "Allen School application"
         if code in CS_LABEL:
             return CS_LABEL[code]
-        if code.startswith("CSE ") and _level(code) >= 400 and code not in MAJORS["cs"]["non_major_courses"]:
+        if code in MAJORS["cs"]["non_major_courses"]:
+            return "For non-majors (doesn't count toward the CS major)"
+        if code.startswith("CSE ") and _level(code) >= 400:
             return "CSE senior elective"
         return "Not a listed CS requirement"
     if s is not None and s.in_major and REQ_LABEL.get(code) == "ECE placement":

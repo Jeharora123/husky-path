@@ -56,7 +56,7 @@ def test_requirement_labels():
     assert checks.requirement_label("CSE 446", s) == "CSE core course"
     assert checks.requirement_label("CSE 481", s) == "CSE capstone"
     assert checks.requirement_label("CSE 480", s) == "CSE senior elective"
-    assert checks.requirement_label("CSE 373", s).startswith("Not a listed")   # non-major course
+    assert checks.requirement_label("CSE 373", s).startswith("For non-majors")   # non-major course
 
 
 def test_cs_roadmaps_complete_and_valid():

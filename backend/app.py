@@ -23,6 +23,7 @@ load_dotenv(Path(__file__).parent / ".env")
 
 import ai  # noqa: E402  (load .env before reading keys)
 import checks  # noqa: E402
+import profile_edits  # noqa: E402
 import roadmap  # noqa: E402
 
 app = FastAPI(title="Husky Path backend", version="0.1.0",
@@ -101,7 +102,9 @@ def course_card(code: str, reason: str, student: checks.Student, avoid_friday: b
     st = checks.prereq_status(code, student)
     fits, warns = [], []
     label = checks.requirement_label(code, student)
-    if not label.startswith("Not a listed"):
+    if label.startswith("For non-majors"):
+        warns.append("This course is for non-majors, so it doesn't count toward the CS major.")
+    elif not label.startswith("Not a listed"):
         fits.append(f"Counts toward: {label}")
     if code in student.completed:
         warns.append("You've already completed this course.")
@@ -215,21 +218,27 @@ def health():
             "planning_quarter": checks.PLANNING_QUARTER, "sections_quarter": checks.SECTIONS_QUARTER}
 
 
+def _label_student(program: str, status: str):
+    """Requirement labels follow the student's program ('cs'/'ece' and status); none given = ECE, as before."""
+    return checks.student_from_profile({"program": program, "status": status}) if program else None
+
+
 @app.get("/courses")
-def list_courses(search: str = ""):
+def list_courses(search: str = "", program: str = "", status: str = ""):
     q = search.lower().strip()
-    out = [{"code": c["code"], "title": c["title"], "credits": c["credits"], "label": checks.requirement_label(c["code"])}
+    who = _label_student(program, status)
+    out = [{"code": c["code"], "title": c["title"], "credits": c["credits"], "label": checks.requirement_label(c["code"], who)}
            for c in checks.COURSES.values()
            if not q or q in c["code"].lower() or q in c["title"].lower() or q in c["description"].lower()]
     return {"count": len(out), "courses": out}
 
 
 @app.get("/courses/{code}")
-def get_course(code: str):
+def get_course(code: str, program: str = "", status: str = ""):
     norm = checks.normalize_code(code)
     if norm not in checks.COURSES:
         raise HTTPException(404, f"{code} is not in our UW course data.")
-    return {**checks.COURSES[norm], "requirement": checks.requirement_label(norm),
+    return {**checks.COURSES[norm], "requirement": checks.requirement_label(norm, _label_student(program, status)),
             "sections": [{**s, "text": checks.section_text(s)} for s in checks.sections_for(norm)]}
 
 
@@ -282,8 +291,28 @@ def chat(req: ChatRequest, request: Request):
     if len(req.message) > 2000:
         raise HTTPException(400, "Please keep questions under 2,000 characters.")
     profile = req.profile.model_dump()
-    s = checks.student_from_profile(profile)
     plan = [c for c in (checks.normalize_code(p) for p in req.plan) if c]
+    # "I finished MATH 124 with a 3.7, add CSE 311 to my plan": update the student's courses first, so the
+    # answer (if they also asked something) uses the new profile. The app applies the same update on its side.
+    course_update = None
+    edits = profile_edits.extract(req.message)
+    if profile_edits.has_edits(edits):
+        profile, changed = profile_edits.apply(profile, edits)
+        plan_added = [c for c in edits["plan_add"] if c in checks.COURSES and c not in plan]
+        plan_unknown = [c for c in edits["plan_add"] if c not in checks.COURSES]
+        plan += plan_added
+        summary = profile_edits.summary_text(changed, plan_added, plan_unknown)
+        if not summary:
+            summary = "- Those courses were already in your profile and plan, so nothing changed."
+        course_update = {"completed": profile["completed"], "in_progress": profile["in_progress"],
+                         "changed": changed, "plan_add": plan_added, "plan_unknown": plan_unknown, "summary": summary}
+        if not edits["has_question"]:
+            s = checks.student_from_profile(profile)
+            return {"kind": "course_update", "course_update": course_update, "title": "Updated your courses",
+                    "intro": summary, "cards": [], "source": "rules", "seconds": 0,
+                    "current_credits": checks.current_load(s)["total_credits"],
+                    "follow": ["What should I take next quarter?", "What do I still need to graduate?"]}
+    s = checks.student_from_profile(profile)
     plan_codes = set(plan)
     no_friday = checks.wants_no_friday(req.preferences, req.message)
     fixed, draft_fix = {}, {}
@@ -300,7 +329,14 @@ def chat(req: ChatRequest, request: Request):
             repick = checks.pick_sections(list(fixed), no_friday)
             if not repick["conflict"]:
                 draft_fix = {c: x for c, x in repick["assignment"].items() if fixed.get(c, {}).get("section") != x["section"]}
-    context = ai.build_context(req.message, profile, s, req.preferences, plan, req.plan_sections)
+    # after a course update, "courses you asked about" come from the question part only, not the courses just added
+    ask_text = (course_update and edits["question"]) or req.message
+    context = ai.build_context(ask_text, profile, s, req.preferences, plan, req.plan_sections)
+    if course_update:
+        context["courses_just_updated"] = {
+            "note": "Husky Path already saved these changes to the student's courses before this answer; the student "
+                    "and check results above already include them. Don't say you can't edit their courses.",
+            **course_update["changed"], "added_to_draft_plan": course_update["plan_add"]}
     if draft_fix:
         context["draft_section_fix"] = {c: checks.section_text(x) for c, x in draft_fix.items()}
     started = time.monotonic()
@@ -308,7 +344,8 @@ def chat(req: ChatRequest, request: Request):
         raw = ai.call_model(ai.build_prompt(req.message, context, req.history, s.major))
         source = "ai"
     except ai.AIUnavailable as e:
-        raw = ai.fallback_reply(req.message, context, str(e))
+        # after a course update, the rule-based reply answers only the question part ("what should I take next?")
+        raw = ai.fallback_reply(ask_text, context, str(e))
         source = "fallback"
     reply = shape_reply(raw, s, source, checks.wants_no_friday(req.preferences, req.message))
     reply["seconds"] = round(time.monotonic() - started, 1)
@@ -345,6 +382,8 @@ def chat(req: ChatRequest, request: Request):
     if new_cards and total > s.target_credits + 2:
         reply["workload_warning"] = (f"These courses add up to {total} credits, more than your ~{s.target_credits}-credit "
                                      "target. Pick the ones that matter most for placement.")
+    if course_update:
+        reply["course_update"] = course_update
     return reply
 
 
