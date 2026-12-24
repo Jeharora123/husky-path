@@ -293,6 +293,7 @@ function showView(view) {
   document.querySelector('.context').classList.toggle('hidden', !isChat);
   $('profilePage').classList.toggle('hidden', view !== 'profile');
   $('schedulePage').classList.toggle('hidden', view !== 'schedule');
+  if ($('roadmapPage')) $('roadmapPage').classList.toggle('hidden', view !== 'roadmap');
   document.querySelectorAll('[data-view]').forEach(b => {
     const active = b.dataset.view === view;
     b.classList.toggle('selected', active);

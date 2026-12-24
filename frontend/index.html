@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#4b2e83">
-  <title>Husky Path — Your academic next step</title><link rel="stylesheet" href="chat.css"><link rel="stylesheet" href="enhancements.css"><link rel="stylesheet" href="backend.css"><link rel="stylesheet" href="planner.css"><link rel="stylesheet" href="layout.css"><link rel="stylesheet" href="intro.css">
+  <title>Husky Path — Your academic next step</title><link rel="stylesheet" href="chat.css"><link rel="stylesheet" href="enhancements.css"><link rel="stylesheet" href="backend.css"><link rel="stylesheet" href="planner.css"><link rel="stylesheet" href="roadmap.css"><link rel="stylesheet" href="layout.css"><link rel="stylesheet" href="intro.css">
 </head>
 <body class="is-intro">
   <canvas id="grove" aria-hidden="true"></canvas>
@@ -14,6 +14,7 @@
         <button class="nav-item selected" data-view="chat" aria-current="page"><span class="nav-symbol">✳</span> AI Assistant</button>
         <button class="nav-item" data-view="profile"><span class="nav-symbol">◫</span> My Courses <small>Import transcript</small></button>
         <button class="nav-item" data-view="schedule"><span class="nav-symbol">▦</span> My Schedule</button>
+        <button class="nav-item" data-view="roadmap"><span class="nav-symbol">⇢</span> My Roadmap <small>4-year plan</small></button>
         <button class="nav-item audit-nav" id="navDegree"><span class="nav-symbol">◉</span> Degree Progress <small>ECE estimate</small></button>
       </nav>
       <div class="rail-label recent-title">PLANNING</div>
@@ -61,6 +62,20 @@
           <h2 class="course-list-heading">Courses in your draft</h2><div id="scheduleCourseList" class="schedule-course-list"></div>
           <p class="disclaimer">Section times come from the UW Time Schedule via our team and may change. Not live registration information: verify SLNs, seats, and prerequisites in MyPlan.</p>
         </section>
+        <section class="full-page hidden" id="roadmapPage" aria-labelledby="roadmapHeading">
+          <div class="page-heading"><span class="eyebrow">MY ROADMAP</span><h1 id="roadmapHeading">Every quarter, until graduation.</h1><p>Husky Path builds several complete plans from your courses, checks every prerequisite and ECE requirement (including gen-eds), and Claude compares them. Pick one, then drag courses to make it yours.</p></div>
+          <div class="rm-settings">
+            <label>Start planning from<select id="rmStart"></select></label>
+            <label>Graduate by<select id="rmGrad"></select></label>
+            <label>Other credits <span class="field-help">AP, transfer, etc.</span><input id="rmExtra" type="number" min="0" max="120" value="0"></label>
+            <label class="rm-check"><input id="rmSummers" type="checkbox"> Include summer quarters</label>
+            <details class="rm-gened"><summary>Gen-eds you've already finished (credits)</summary><p>Only what isn't in your course list, e.g. a humanities class you took. Check your DARS audit if unsure.</p>
+              <div class="rm-gened-grid"><label>A&amp;H<input id="rmAH" type="number" min="0" max="30" value="0"></label><label>SSc<input id="rmSSc" type="number" min="0" max="30" value="0"></label><label>Diversity<input id="rmDIV" type="number" min="0" max="10" value="0"></label><label>Writing (W)<input id="rmW" type="number" min="0" max="10" value="0"></label><label>Nat. science<input id="rmNSc" type="number" min="0" max="45" value="0"></label></div></details>
+            <div class="rm-build-row"><button type="button" id="rmBuild">Build my roadmaps</button><small>Uses the courses in <b>My Courses</b>. Takes a few seconds.</small></div>
+          </div>
+          <div id="rmOptions" aria-live="polite"></div>
+          <div id="rmEditor"></div>
+        </section>
         <aside class="context" id="context" aria-label="Your context">
           <div class="context-title"><div><span class="eyebrow">YOUR CONTEXT</span><h2 id="contextQuarter">Spring 2027</h2></div></div>
           <div class="context-section"><div class="context-label">DEGREE PROGRESS <button id="openDegree">View details ↗</button></div><div class="major"><span class="major-icon">⌘</span><div><b id="contextMajor">Engineering Undeclared, aiming for ECE</b><small>Your profile · ECE requirements</small></div></div><p class="mini-note">Estimated from your profile against UW ECE requirements. Not your official DARS audit.</p></div>
@@ -80,6 +95,7 @@
   <script src="enhancements.js"></script>
   <script src="backend.js"></script>
   <script src="planner.js"></script>
+  <script src="roadmap.js"></script>
   <script src="sidebar.js"></script>
   <script src="grove.js"></script>
   <script src="intro.js"></script>
