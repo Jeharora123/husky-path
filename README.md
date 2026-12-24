@@ -89,6 +89,8 @@ Example `/chat` request:
 {
   "message": "What should I take next quarter?",
   "profile": {
+    "program": "ece",
+    "status": "undeclared",
     "major": "Engineering Undeclared, aiming for ECE",
     "completed": "MATH 124 3.5, CHEM 142, ENGR 101",
     "in_progress": "MATH 125, CSE 121, ENGL 131",
@@ -137,7 +139,7 @@ Endpoints: `POST /roadmap` (build + compare) and `POST /roadmap/check` (check an
 
 ## Computer Science (Allen School)
 
-Husky Path also supports the **B.S. in Computer Science**. Write "Computer Science" in the Major field (add "direct admit" if you are one, or "planning to apply"); anything else uses ECE. The chat, degree progress and My Roadmap then follow the CS rules.
+Husky Path also supports the **B.S. in Computer Science**. Students pick their program when they first open the app (Computer Science: direct admit or planning to apply; ECE: in the major or Engineering Undeclared), and can change it anytime. The chat, degree progress and My Roadmap then follow that program's rules. The app sends `program` and `status` to the backend; older clients that only send free-text `major` still work.
 
 - **Courses:** all 90 undergraduate CSE courses (plus STAT 391 and BIOL 180) from the UW catalog, read 2026-12-24, in `backend/cse_data.py`. Prerequisites are parsed from the catalog text and tested.
 - **Quarters offered:** from the Allen School's preliminary 2026-27 teaching schedule when the catalog doesn't list them.
