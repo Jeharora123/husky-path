@@ -58,3 +58,34 @@ table.sections td a{font-size:11px;margin-left:6px}
 .answer-intro strong{color:#29263a;font-weight:700}
 .answer-intro ul{margin:2px 0 10px;padding-left:20px}
 .answer-intro li{color:#3f3a4f;font-size:14px;line-height:1.55;margin:3px 0}
+/* course search on My Courses (backend.js) */
+.course-search{margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid #ece6f4}
+.course-search label{display:flex;flex-direction:column;gap:3px;margin-bottom:8px}
+.course-search label b{font-size:13px;color:#2d2640}
+.course-search input{width:100%;border:1px solid #d9d2e5;border-radius:10px;padding:11px 13px;font:14px 'DM Sans',sans-serif;background:#fff;color:#29263a;outline:none}
+.course-search input:focus{border-color:#4b2e83;box-shadow:0 0 0 3px #4b2e8318}
+.search-results{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.search-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid #e9e3f1;background:#fff;border-radius:10px;padding:9px 10px 9px 12px}
+.search-row[data-state=done]{border-color:#cbbde3;background:#f7f3fc}
+.search-row[data-state=now]{border-color:#efd892;background:#fffaf0}
+.search-info{min-width:0;font-size:13px;color:#3b3350}
+.search-info b{color:#2d2640}
+.search-info small{display:block;font-size:11px;color:#8a8399;margin-top:2px}
+.search-actions{display:flex;gap:6px;flex:0 0 auto}
+.search-set{border:1px solid #ddd5ea;background:#fff;color:#514c61;border-radius:999px;padding:6px 10px;font:600 11px 'DM Sans',sans-serif;cursor:pointer;white-space:nowrap}
+.search-set:hover{border-color:#b9a6dc}
+.search-set[aria-pressed=true][data-search-set$="|done"]{background:#4b2e83;border-color:#4b2e83;color:#fff}
+.search-set[aria-pressed=true][data-search-set$="|now"]{background:#fff6dc;border-color:#e7c55b;color:#6b5210}
+.search-more,.search-empty{font-size:12px;color:#8a8399;margin:4px 2px 0}
+@media(max-width:650px){.search-row{flex-direction:column;align-items:flex-start}}
+
+/* "Updated your courses" box in the chat, with Undo */
+.course-update{border:1px solid #d9cdea;background:#f8f4fd;border-radius:10px;padding:11px 13px;margin:2px 0 10px}
+.course-update>b{display:block;font-size:12px;color:#3d2a66;margin-bottom:4px}
+.course-update ul{margin:4px 0 0;padding-left:18px}
+.course-update li,.course-update p{font-size:12px;color:#4c4560;line-height:1.6;margin:2px 0}
+.course-update.undone{background:#f6f6f8;border-color:#e3e1e8}
+.course-update.undone>b{color:#6f6a7c}
+.cu-actions{display:flex;gap:8px;margin-top:8px}
+.cu-actions button{border:1px solid #d6cbe8;background:#fff;color:#4b2e83;border-radius:8px;padding:6px 11px;font:700 11px 'DM Sans',sans-serif;cursor:pointer}
+.cu-actions button:hover{background:#f1ebf8}

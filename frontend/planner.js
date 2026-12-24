@@ -198,7 +198,7 @@
   /* ---------- course data from the backend ---------- */
   async function ensureCourse(code) {
     if (isReal(code)) return course(code);
-    const r = await fetch(`${X.API}/courses/${encodeURIComponent(code)}`);
+    const r = await fetch(`${X.API}/courses/${encodeURIComponent(code)}?${X.programQuery()}`);
     if (!r.ok) throw new Error(`${code} is not in our UW course data.`);
     const d = await r.json();
     X.upsert({ code: d.code, title: d.title, credits: d.credits === d.credits_max ? d.credits : `${d.credits}-${d.credits_max}`,

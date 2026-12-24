@@ -238,6 +238,59 @@
       + (r.cards.length || r.title || r.general ? `<p class="source-line">${esc(source)}</p>` : '')+ followHTML('Ask a follow-up:', r.follow);
   }
 
+  // Requirement labels ("Counts toward …") follow the student's program.
+  const programQuery = () => new URLSearchParams({ program: studentProfile.program || '', status: studentProfile.status || '' }).toString();
+
+  /* ---------- course updates from the chat ("I finished MATH 124 with a 3.7, add CSE 311 to my plan") ----------
+     The backend reads the message, updates the courses and says what changed; the app saves the same update here.
+     Every update can be undone from the message. */
+  const undoStore = {};
+  let updateCount = 0;
+  async function loadCourse(code) {
+    if (course(code)?.real) return course(code);
+    const r = await fetch(`${API}/courses/${encodeURIComponent(code)}?${programQuery()}`);
+    if (!r.ok) return null;
+    const d = await r.json();
+    upsert({ code: d.code, title: d.title, credits: d.credits === d.credits_max ? d.credits : `${d.credits}-${d.credits_max}`,
+      reqLabel: d.requirement, reason: '', description: d.description, prereq_text: d.prereq_text, url: d.url,
+      offered: d.offered, sections: d.sections });
+    return course(code);
+  }
+  function saveProfileHere() {
+    try { localStorage.setItem(PROFILE_KEY, JSON.stringify(studentProfile)); } catch { /* storage blocked */ }
+    syncProfile();
+  }
+  async function applyCourseUpdate(cu) {
+    const id = `u${++updateCount}`;
+    undoStore[id] = { completed: studentProfile.completed || '', in_progress: studentProfile.in_progress || '', plan: [...plan] };
+    studentProfile.completed = cu.completed;
+    studentProfile.in_progress = cu.in_progress;
+    saveProfileHere();
+    for (const code of cu.plan_add || []) {
+      const c = await loadCourse(code).catch(() => null);
+      if (c && !plan.includes(code)) { plan = [...plan, code]; autoPick(c); }
+    }
+    if ((cu.plan_add || []).length) renderPlan();
+    const changed = Object.values(cu.changed || {}).some(x => x.length) || (cu.plan_add || []).length;
+    return `<div class="course-update" data-update="${id}"><b>${changed ? '✓ Updated your courses' : 'No changes needed'}</b>${mdLite(cu.summary)}
+      <div class="cu-actions">${changed ? `<button type="button" data-undo-update="${id}">Undo</button>` : ''}<button type="button" data-open-profile>View My Courses</button></div></div>`;
+  }
+  document.addEventListener('click', event => {
+    const b = event.target.closest('[data-undo-update]'); if (!b) return;
+    const snap = undoStore[b.dataset.undoUpdate]; if (!snap) return;
+    studentProfile.completed = snap.completed;
+    studentProfile.in_progress = snap.in_progress;
+    plan = snap.plan;
+    saveProfileHere();
+    renderPlan();
+    delete undoStore[b.dataset.undoUpdate];
+    const box = b.closest('.course-update');
+    box.classList.add('undone');
+    box.querySelector('b').textContent = '↺ Undone: your courses are back to how they were';
+    b.remove();
+    notify('Course update undone');
+  });
+
   // When the server can't be reached we say so. (Adeline's scripted demo replies used fictional courses and a
   // fictional degree audit, so they are no longer shown to students.)
   const offlineReply = text => `<p class="advisor-caveat">⚠ The Husky Path server isn't responding. It may be waking up, which can take up to a minute. Your question wasn't answered, so please try again.</p>`
@@ -248,10 +301,11 @@
     addMessage(text, 'user');
     $('messageInput').value = ''; $('messageInput').style.height = 'auto';
     const loading = addMessage('<p class="answer-intro loading">Checking UW courses and requirements…</p>', 'assistant');
-    askBackend(text).then(r => {
+    askBackend(text).then(async r => {
+      const update = r.course_update ? await applyCourseUpdate(r.course_update) : '';
       loading.remove();
       history.push({ role: 'user', text }, { role: 'assistant', text: r.title ? `${r.title}. ${r.intro}` : r.intro });
-      addMessage(renderBackendReply(r), 'assistant');
+      addMessage(r.kind === 'course_update' ? update + followHTML('Ask next:', r.follow) : update + renderBackendReply(r), 'assistant');
     }).catch(err => {
       loading.remove();
       if (err.detail) { addMessage(`<p class="advisor-caveat">${esc(err.detail)}</p>`, 'assistant'); return; }
@@ -438,7 +492,11 @@
   const LABEL = { off: '', done: '✓ Done', now: '◐ Taking now' };
   const picker = document.createElement('div');
   picker.className = 'course-picker';
-  picker.innerHTML = `<div class="picker-head"><b>Quick pick: first-year courses</b>
+  picker.innerHTML = `<div class="course-search">
+      <label for="courseSearch"><b>Search UW courses</b><span class="field-help">Type a course code or a topic, e.g. "CSE 311" or "data structures", then mark it done or taking now.</span></label>
+      <input id="courseSearch" type="search" placeholder="Search by code, title or topic…" autocomplete="off" aria-controls="courseResults">
+      <div id="courseResults" class="search-results" aria-live="polite"></div></div>
+    <div class="picker-head"><b>Quick pick: first-year courses</b>
       <span class="field-help">Tap once = completed · twice = taking now · three times = remove. Add grades in the box below if you know them.</span></div>
     ${PICK_GROUPS.map(([name, codes]) => `<div class="picker-group"><small>${name}</small><div class="picker-chips">${codes.map(c =>
       `<button type="button" class="pick-chip" data-pick="${c}" aria-pressed="false">${c}<i></i></button>`).join('')}</div></div>`).join('')}`;
@@ -465,7 +523,60 @@
     refreshPicker();
     $('profileSaved').textContent = 'Click Save profile to keep changes';
   });
-  ['studentCompleted', 'studentInProgress'].forEach(id => $(id).addEventListener('input', refreshPicker));
+  ['studentCompleted', 'studentInProgress'].forEach(id => $(id).addEventListener('input', () => { refreshPicker(); renderSearch(); }));
+
+  /* search: the backend searches codes, titles and descriptions; codes come first, then titles, then topics */
+  const searchBox = picker.querySelector('#courseSearch'), results = picker.querySelector('#courseResults');
+  let searchSeq = 0, lastResults = [], lastQuery = '';
+  const squash = s => s.toUpperCase().replace(/\s+/g, '');
+  const looksLikeCode = q => /^[a-z&]{1,6}(\s?[a-z&]{1,3})?\s?\d{3}[a-z]?$/i.test(q.trim());
+  const typedCode = q => q.trim().toUpperCase().replace(/^([A-Z& ]*?[A-Z&])\s*(\d{3}[A-Z]?)$/, '$1 $2').replace(/\s+/g, ' ');
+  function rank(list, q) {
+    const Q = squash(q), words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const score = c => squash(c.code) === Q ? 0 : squash(c.code).startsWith(Q) ? 1
+      : words.every(w => c.title.toLowerCase().includes(w)) ? 2 : 3;
+    return [...list].sort((a, b) => score(a) - score(b) || a.code.localeCompare(b.code, undefined, { numeric: true }));
+  }
+  function searchRow(code, title, sub) {
+    const st = stateOf(code);
+    const btn = (state, label) => `<button type="button" class="search-set" data-search-set="${esc(code)}|${state}" aria-pressed="${st === state}">${label}</button>`;
+    return `<div class="search-row" data-state="${st}"><div class="search-info"><b>${esc(code)}</b> <span>${esc(title)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</div>
+      <div class="search-actions">${btn('done', '✓ Done')}${btn('now', '◐ Taking now')}</div></div>`;
+  }
+  function renderSearch() {
+    const q = searchBox.value.trim();
+    if (!q) { results.innerHTML = ''; return; }
+    const rows = lastResults.slice(0, 8).map(c => searchRow(c.code, c.title, `${c.credits} credits${c.label ? ' · ' + c.label : ''}`));
+    const code = looksLikeCode(q) ? typedCode(q) : null;
+    if (code && !lastResults.some(c => squash(c.code) === squash(code)))
+      rows.unshift(searchRow(code, 'Not in our course data', 'You can still add it to your courses (e.g. a gen-ed). Requirement checks may not count it.'));
+    results.innerHTML = rows.length ? rows.join('') + (lastResults.length > 8 ? `<p class="search-more">${lastResults.length - 8} more · type more of the name to narrow it down</p>` : '')
+      : `<p class="search-empty">No UW courses in our data match "${esc(q)}". Try a course code like CSE 311.</p>`;
+  }
+  let searchTimer;
+  searchBox.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(async () => {
+      const q = searchBox.value.trim(), seq = ++searchSeq;
+      if (!q) { lastResults = []; renderSearch(); return; }
+      let list;
+      try { list = (await fetch(`${API}/courses?search=${encodeURIComponent(q)}&${programQuery()}`).then(r => r.json())).courses || []; }
+      catch { list = Object.values(COURSES).filter(c => (c.code + ' ' + c.title).toLowerCase().includes(q.toLowerCase())).map(c => ({ ...c, label: '' })); }
+      const byCode = squash(q).length >= 3 ? Object.values(COURSES).filter(c => squash(c.code).startsWith(squash(q))) : [];
+      for (const c of byCode) if (!list.some(x => x.code === c.code)) list.push({ ...c, label: '' });   // "cse311" (no space) still finds CSE 311
+      if (seq !== searchSeq) return;   // a newer search finished first
+      lastQuery = q; lastResults = rank(list, q);
+      renderSearch();
+    }, 180);
+  });
+  searchBox.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });   // don't submit the form
+  results.addEventListener('click', e => {
+    const b = e.target.closest('[data-search-set]'); if (!b) return;
+    const [code, state] = b.dataset.searchSet.split('|');
+    setState(code, stateOf(code) === state ? 'off' : state);
+    refreshPicker(); renderSearch();
+    $('profileSaved').textContent = 'Click Save profile to keep changes';
+  });
   $('confirmTranscript').addEventListener('click', refreshPicker);   // after a transcript import fills the boxes
   const syncBeforePicker = syncProfile;
   syncProfile = function () { syncBeforePicker(); refreshPicker(); };
@@ -476,7 +587,7 @@
   });
 
   // Shared with planner.js (alternatives and what-if planning).
-  window.HPX = { API, chosen, setSection, autoPick, upsert, hasSectionTimes, timeText, profilePayload,
+  window.HPX = { API, programQuery, chosen, setSection, autoPick, upsert, hasSectionTimes, timeText, profilePayload,
     noFriday, get SECTION_QUARTER() { return SECTION_QUARTER; }, noTimesText, esc, refreshReplies, history };
 
   syncProfile(); renderPrefs(); renderPlan();
