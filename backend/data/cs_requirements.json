@@ -1,0 +1,93 @@
+{
+ "key": "cs",
+ "short": "CS",
+ "program": "B.S. Computer Science (Paul G. Allen School), UW Seattle",
+ "college": "College of Arts & Sciences",
+ "applies_to": "Computer Science majors under the requirements that started Fall 2022 (requirement sheet REV. 9/2023, the current version on the Allen School site)",
+ "adviser": "Allen School advising (ugrad-adviser@cs.washington.edu)",
+ "total_credits": 180,
+ "sources": [
+  "https://s3-us-west-2.amazonaws.com/www-cse-public/ugrad/curriculum/CS__Fall23.pdf (REV. 9/2023)",
+  "https://www.cs.washington.edu/academics/undergraduate/degree-requirements/",
+  "https://www.cs.washington.edu/academics/undergraduate/courses/ (core course list, natural science list, senior electives)",
+  "https://www.washington.edu/students/gencat/program/S/ComputerScience-210.html (application course minimums)",
+  "https://courses.cs.washington.edu/courses/cse000/time-sched/teaching2026-2027.html (2026-27 teaching schedule, preliminary)"
+ ],
+ "source_checked": "2026-12-24",
+ "placement": {
+  "label": "Allen School application courses (direct-to-major admits are already in the major)",
+  "deadline": "Direct-to-major freshmen don't apply. Current UW students apply through the Allen School's departmental application; check the Allen School site for application dates.",
+  "min_grade_note": "These courses must be complete before applying (except for direct-to-major freshmen). CSE 311 also needs a 2.0 in CSE 123/143 and in MATH 126/135.",
+  "items": [
+   {"id": "calc1", "label": "MATH 124 (or MATH 134)", "type": "one_of", "courses": ["MATH 124", "MATH 134"]},
+   {"id": "calc2", "label": "MATH 125 (or MATH 135)", "type": "one_of", "courses": ["MATH 125", "MATH 135"]},
+   {"id": "calc3", "label": "MATH 126 (or MATH 136)", "type": "one_of", "courses": ["MATH 126", "MATH 136"]},
+   {"id": "prog", "label": "CSE 123 (or CSE 143)", "type": "one_of", "courses": ["CSE 123", "CSE 143"]},
+   {"id": "sci", "label": "5 credits of approved natural science (PHYS 121/141, CHEM 142/143/145, or BIOL 180)", "type": "one_of",
+    "courses": ["PHYS 121", "PHYS 141", "CHEM 142", "CHEM 143", "CHEM 145", "BIOL 180"]},
+   {"id": "comp", "label": "English Composition (5 cr)", "type": "category", "category": "english_comp", "known_courses": ["ENGL 131"]}
+  ]
+ },
+ "graduation": [
+  {"group": "Mathematics (15-18 cr)", "items": [
+   {"id": "calc", "label": "MATH 124, 125, 126 (or honors MATH 134, 135, 136)", "type": "sequence",
+    "options": [["MATH 124", "MATH 125", "MATH 126"], ["MATH 134", "MATH 135", "MATH 136"]]},
+   {"id": "linalg", "label": "MATH 208 (waived if you take MATH 136)", "type": "one_of", "courses": ["MATH 208", "MATH 136"]}
+  ]},
+  {"group": "Natural Science (5 cr)", "items": [
+   {"id": "sci", "label": "One approved science: PHYS 121/141, CHEM 142/143/145, or BIOL 180 (BIOL 162 AP or PHYS 116 + 119 AP also count)", "type": "one_of",
+    "courses": ["PHYS 121", "PHYS 141", "CHEM 142", "CHEM 143", "CHEM 145", "BIOL 180"]}
+  ]},
+  {"group": "CSE Fundamentals (24-25 cr)", "items": [
+   {"id": "prog", "label": "CSE 123 or CSE 143", "type": "one_of", "courses": ["CSE 123", "CSE 143"]},
+   {"id": "fund", "label": "CSE 311, 312, 331, 332 and 351", "type": "all", "courses": ["CSE 311", "CSE 312", "CSE 331", "CSE 332", "CSE 351"]}
+  ]},
+  {"group": "CSE Core and Electives (33 cr)", "items": [
+   {"id": "core400", "label": "Four 400-level CSE core courses", "type": "pick_n", "pool": "core", "count": 4, "min_level": 400},
+   {"id": "core_any", "label": "Two more CSE core courses (300 or 400 level)", "type": "pick_n", "pool": "core", "count": 2},
+   {"id": "core_or_cap", "label": "One more CSE core course or one CSE capstone", "type": "pick_n", "pool": "core_or_capstone", "count": 1},
+   {"id": "electives", "label": "More CSE core or senior elective courses to reach 33 credits", "type": "electives", "credits": 33,
+    "rules": [
+     "CSE 331 is required, so it doesn't count as core or elective credit for CS",
+     "Any course on the CSE core list counts as a senior elective",
+     "Any graded 400-level CSE majors course counts (includes 496 and 498, not 499)",
+     "Up to 2 credits total of CSE 301, CSE 394, CSE 492, ENGR 321 and/or GEN ST 350",
+     "Graded CSE 490s count; CSE 493s count as core; CSE 390s are general electives unless noted",
+     "Some courses outside CSE count (e.g. STAT 391, MATH 318, LING 472, INFO 446); see the Allen School senior electives list"
+    ]}
+  ]},
+  {"group": "General education (College of Arts & Sciences)", "items": [
+   {"id": "comp", "label": "English Composition (5 cr)", "type": "category", "category": "english_comp", "known_courses": ["ENGL 131"]},
+   {"id": "ah", "label": "Arts & Humanities (20 cr)", "type": "category", "category": "A&H", "credits": 20},
+   {"id": "ssc", "label": "Social Sciences (20 cr)", "type": "category", "category": "SSc", "credits": 20},
+   {"id": "nsc", "label": "Natural Sciences (20 cr; MATH, CSE 12x and science courses count)", "type": "category", "category": "NSc", "credits": 20},
+   {"id": "aoi", "label": "Additional Areas of Inquiry (15 cr, any of A&H / SSc / NSc)", "type": "category", "category": "AoI", "credits": 15},
+   {"id": "writing", "label": "Writing: 10 cr of W courses or additional composition", "type": "category", "category": "W", "credits": 10},
+   {"id": "div", "label": "Diversity (5 cr; can overlap with A&H/SSc)", "type": "category", "category": "DIV", "credits": 5},
+   {"id": "rsn", "label": "Reasoning (5 cr; met by the required CSE and MATH courses)", "type": "category", "category": "RSN", "credits": 5},
+   {"id": "lang", "label": "Foreign language through the 3rd quarter (0-15 cr; often met by 2 years in high school)", "type": "category", "category": "LANG"}
+  ]}
+ ],
+ "core_courses": ["CSE 333", "CSE 340", "CSE 341", "CSE 344", "CSE 369", "CSE 371", "STAT 391",
+  "CSE 401", "CSE 402", "CSE 403", "CSE 421", "CSE 422", "CSE 426", "CSE 427", "CSE 431", "CSE 434", "CSE 438",
+  "CSE 440", "CSE 442", "CSE 443", "CSE 444", "CSE 446", "CSE 447", "CSE 451", "CSE 452", "CSE 453", "CSE 455",
+  "CSE 457", "CSE 458", "CSE 461", "CSE 462", "CSE 469", "CSE 470", "CSE 473", "CSE 474", "CSE 478", "CSE 484",
+  "CSE 486", "CSE 493"],
+ "capstones": ["CSE 428", "CSE 441", "CSE 454", "CSE 460", "CSE 475", "CSE 481", "CSE 482"],
+ "non_major_courses": ["CSE 373", "CSE 374", "CSE 410", "CSE 412", "CSE 413", "CSE 414", "CSE 415", "CSE 416", "CSE 417"],
+ "gen_ed_slots": [
+  {"id": "AH", "label": "Arts & Humanities (A&H)", "key": "A&H", "credits": 20,
+   "note": "Among your A&H and SSc courses, pick at least 10 credits marked W and 5 marked DIV; check DARS."},
+  {"id": "SS", "label": "Social Sciences (SSc)", "key": "SSc", "credits": 20,
+   "note": "Among your A&H and SSc courses, pick at least 10 credits marked W and 5 marked DIV; check DARS."}
+ ],
+ "nsc_rule": {"nsc": 20, "additional_aoi": 15},
+ "language_rule": {"credits": 15, "note": "Foreign language through the 3rd quarter. Two years of one language in high school usually meets it; check DARS."},
+ "grade_rules": {
+  "Cumulative GPA": "Must not fall below 2.0",
+  "Course grades": "The requirement sheet sets no minimum grade for individual degree courses",
+  "Prerequisites": "CSE 311 and CSE 331 need a 2.0 in CSE 123/143; CSE 311 also needs a 2.0 in MATH 126/135"
+ },
+ "typical_order": ["CSE 121", "MATH 124", "CSE 122", "MATH 125", "CSE 123", "MATH 126", "PHYS 121", "CSE 311", "CSE 351",
+  "CSE 331", "MATH 208", "CSE 312", "CSE 332", "CSE 333"]
+}
