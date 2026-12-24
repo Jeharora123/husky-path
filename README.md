@@ -126,3 +126,11 @@ Each card has `code`, `title`, `credits`, `reason` (from the AI), `reqLabel`, `d
 - [ECE degree requirements and sample four-year plan (College of Engineering)](https://www.engr.washington.edu/current/academics/4-year-plans/ece-degree-requirements)
 - [BSECE degree requirements (UW ECE)](https://www.ece.uw.edu/academics/bachelor-of-science/bsece/degree-requirements/)
 - [UW course catalog](https://www.washington.edu/students/crscat/): E E, MATH, AMATH, PHYS, CHEM, CSE, STAT, IND E, BIOL, ENGR
+
+## My Roadmap (multi-year plans)
+
+`backend/roadmap.py` builds several complete plans from the student's courses until graduation (Balanced, Major courses first, Lighter quarters + summers, Graduate early). Every plan is built and checked by code: prerequisites come first, courses sit in quarters they are usually offered, E E courses wait for ECE placement, and every ECE requirement is covered, including gen-eds (A&H, SSc, DIV, W, natural sciences to 45 credits), advanced electives, capstone and free electives up to 180 credits. Claude only compares the plans and recommends one (`ai.explain_roadmaps`); without a key, a rule-based comparison is shown.
+
+On the **My Roadmap** page students pick a plan, then drag courses between quarters, move or remove them, and add courses. Each edit is re-checked by `POST /roadmap/check`.
+
+Endpoints: `POST /roadmap` (build + compare) and `POST /roadmap/check` (check an edited plan). Tests: `backend/test_roadmap.py`.
