@@ -147,3 +147,9 @@ Husky Path also supports the **B.S. in Computer Science**. Students pick their p
 - **Pre-majors:** CSE majors courses are only planned after the Allen School application courses are done; admission is not guaranteed.
 - Tests: `backend/test_cs.py`.
 
+## Updating courses from the chat
+
+Students can tell the assistant what they've taken instead of editing My Courses: "I finished MATH 124 with a 3.7 and I'm taking CSE 123 now", "I dropped PHYS 121", "add CSE 311 to my plan". `backend/profile_edits.py` reads these with rules (not the AI), `/chat` applies them before answering and returns `course_update` (the new course lists and what changed), and the app saves them with an Undo button. Questions and hypotheticals never change the profile. Tests: `backend/test_profile_edits.py`.
+
+`GET /courses?search=…&program=cs&status=direct` and `GET /courses/{code}?program=…&status=…` label requirements for the student's program (without `program`, ECE labels as before).
+
