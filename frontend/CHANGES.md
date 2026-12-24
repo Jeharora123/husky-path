@@ -68,3 +68,12 @@ The first commit that added this folder is her code unchanged, so `git diff` aga
 - The "Suggested: …" line updates with the draft ("2 already planned · 1 not added yet").
 - "What if…" questions in the chat become a preview card (changes, before → after, ECE requirement effects) with Apply to draft… / Edit in What-if / Discard. Previews never touch the draft; Apply re-runs the change on the current draft after confirmation, with Undo.
 - The AI now receives the real draft with its chosen sections, and earlier previews are marked "not applied" in the history, so hypothetical sections don't leak into later answers. When the draft has a conflict, the reply offers Switch buttons for the fix.
+
+## Program picker (Dec 24)
+- **New `program.js`, `program.css`.** On first open, students choose their program before anything else: Computer Science (direct admit, or planning to apply) or Electrical & Computer Engineering (in the major, or Engineering Undeclared aiming for ECE). "My major isn't listed" explains that other majors aren't supported yet instead of quietly using another major's rules. Nothing defaults to ECE any more.
+- The choice is shown as a chip under the chat heading, in the right sidebar and on My Courses (the free-text Major box is gone), each with **Change program**. Changing it keeps courses and preferences but clears the conversation and roadmap, which were built for the old program.
+- Requests send `program` (`cs`/`ece`) and `status` (`direct`/`premajor`/`admitted`/`undeclared`) to the backend, so it no longer guesses the major from free text.
+- Starter questions, top bar, welcome text, degree progress title and the sample student follow the program (CS sample: "Alex"; ECE sample: "Sam").
+- `backend.js`: when the server can't be reached, the app now says so with a **Try again** button. Adeline's scripted demo replies and the fictional degree audit (from `chat.js` and `data.js`) are no longer shown, because they described fictional courses as if they were real. `chat.js` and `data.js` themselves are unchanged.
+- `index.html`: loads the new files; ECE-only wording replaced (top bar, welcome, note under the message box, My Courses scope note, sidebar).
+

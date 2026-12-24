@@ -1,8 +1,7 @@
 /* Husky Path: connects Adeline's front end to the Husky Path backend (POST /chat, /check),
    including section times (SLNs, instructors) when the backend has them for the target quarter on the calendar and in the plan.
-   Loaded after chat.js and enhancements.js. Her scripted replies stay as the fallback when the
-   backend can't be reached. Real UW courses come from the backend; the fictional sample courses in
-   data.js are only used by that fallback. */
+   Loaded after chat.js and enhancements.js. Real UW courses come from the backend. When it can't be
+   reached the app says so; her scripted demo replies (fictional courses in data.js) are no longer shown. */
 (() => {
   // Same address when the backend serves this page; otherwise assume it runs locally.
   const API = location.protocol.startsWith('http') ? '' : 'http://127.0.0.1:8000';
@@ -12,7 +11,7 @@
 
   /* ---------- every visitor starts with a blank profile and adds their own courses ---------- */
   Object.assign(defaultProfile, {
-    name: '', major: '', quarter: 'Spring 2027', credits: 15, completed: '', in_progress: '', goals: ''
+    name: '', major: '', program: '', status: '', quarter: 'Spring 2027', credits: 15, completed: '', in_progress: '', goals: ''
   });
   profileField.in_progress = 'studentInProgress';
   try {   // browsers that saved the old fictional sample student start fresh
@@ -26,9 +25,10 @@
   studentProfile = readProfile();
   const hasCourses = () => Boolean((studentProfile.completed || '').trim() || (studentProfile.in_progress || '').trim());
   const firstName = () => (studentProfile.name || '').trim().split(/\s+/)[0];
-  prefs = ['~15 credits', 'Interested in robotics'];
+  prefs = ['~15 credits'];
   D.suggestedPrefs = ['No Friday classes', '~12 credits', 'Mornings preferred', 'In-person only', 'Interested in machine learning',
-    'Interested in embedded systems', 'Interested in energy systems', 'Balance technical and writing-heavy courses'];
+    'Interested in AI', 'Interested in systems and security', 'Interested in web and app development',
+    'Interested in robotics', 'Interested in embedded systems', 'Interested in energy systems', 'Balance technical and writing-heavy courses'];
 
   const prevSync = syncProfile;
   syncProfile = function () {
@@ -37,7 +37,6 @@
     const name = (studentProfile.name || '').trim();
     $('profileName').textContent = name || 'Add your profile';
     $('profileInitial').textContent = (name[0] || '?').toUpperCase();
-    $('contextMajor').textContent = (studentProfile.major || '').trim() || 'No major added yet';
     document.querySelector('.welcome .bubble b').textContent = name ? `Hi ${firstName()}! What would you like help with?` : 'Hi! What would you like help with?';
     let nudge = document.querySelector('.profile-nudge');
     if (!nudge) {
@@ -178,7 +177,8 @@
 
   /* ---------- chat: ask the backend, fall back to the scripted demo ---------- */
   const profilePayload = () => ({
-    name: studentProfile.name, major: studentProfile.major, quarter: studentProfile.quarter,
+    name: studentProfile.name, major: studentProfile.major, program: studentProfile.program || null,
+    status: studentProfile.status || null, quarter: studentProfile.quarter,
     credits: Number(studentProfile.credits) || 15, completed: studentProfile.completed || '',
     in_progress: studentProfile.in_progress || '', goals: studentProfile.goals || ''
   });
@@ -238,12 +238,10 @@
       + (r.cards.length || r.title || r.general ? `<p class="source-line">${esc(source)}</p>` : '')+ followHTML('Ask a follow-up:', r.follow);
   }
 
-  function scriptedReply(text) {   // Adeline's original replies, used when the backend is unreachable
-    const a = advisorResponse(text);
-    if (a) return `<b>${esc(a.title)}</b>${a.html}${followHTML('Ask a follow-up:', a.follow)}`;
-    const r = recommend(text);
-    return `<b>${esc(r.title)}</b><p class="answer-intro">${esc(r.intro)}</p>${r.cards.map(cardHTML).join('')}${followHTML('What next?', r.follow)}`;
-  }
+  // When the server can't be reached we say so. (Adeline's scripted demo replies used fictional courses and a
+  // fictional degree audit, so they are no longer shown to students.)
+  const offlineReply = text => `<p class="advisor-caveat">⚠ The Husky Path server isn't responding. It may be waking up, which can take up to a minute. Your question wasn't answered, so please try again.</p>`
+    + `<div class="followup"><button data-follow="${esc(text)}">Try again</button></div>`;
 
   send = function (text = $('messageInput').value.trim()) {
     if (!text) { $('messageInput').focus(); return; }
@@ -257,7 +255,7 @@
     }).catch(err => {
       loading.remove();
       if (err.detail) { addMessage(`<p class="advisor-caveat">${esc(err.detail)}</p>`, 'assistant'); return; }
-      addMessage(`<p class="advisor-caveat">The Husky Path backend isn't reachable, so this is the scripted demo reply using fictional sample courses.</p>${scriptedReply(text)}`, 'assistant');
+      addMessage(offlineReply(text), 'assistant');
     });
   };
 
@@ -360,7 +358,7 @@
     $('resetCancel').focus();   // safe default: Enter cancels
   });
 
-  /* ---------- degree progress from the backend's ECE requirement checks ---------- */
+  /* ---------- degree progress from the backend's requirement checks for the student's program ---------- */
   const ICON = { done: '✓', in_progress: '◐', partial: '◐', missing: '○', not_tracked: '…' };
   const STATUS = { done: 'Done', in_progress: 'In progress', partial: 'Partly done', missing: 'Still needed', not_tracked: 'Check DARS' };
   const itemRow = i => `<li class="req-${i.status}"><span class="req-icon">${ICON[i.status] || '○'}</span><b>${esc(i.label)}</b> <small>${STATUS[i.status] || ''}${i.detail ? ' · ' + esc(i.detail) : ''}</small></li>`;
@@ -381,16 +379,16 @@
       const groups = d.graduation.map(g => {
         return `<details ${g.items.some(i => i.status === 'missing' || i.status === 'partial') ? 'open' : ''}><summary><b>${esc(g.group)}</b><span>${countText(g.items)}</span></summary><ul class="req-list">${g.items.map(itemRow).join('')}</ul></details>`;
       }).join('');
-      $('modalBody').innerHTML = `<span class="eyebrow">DEGREE PROGRESS · ESTIMATE</span><h2 id="modalTitle">${esc(d.program || 'B.S. Electrical & Computer Engineering')}</h2>
+      const who = window.HPProgram && HPProgram.current();
+      $('modalBody').innerHTML = `<span class="eyebrow">DEGREE PROGRESS · ESTIMATE${who ? ' · ' + esc(who.status_label.toUpperCase()) : ''}</span><h2 id="modalTitle">${esc(d.program || '')}</h2>
         <p class="sample-banner">Calculated from the courses in your profile against UW ${d.major === 'cs' ? 'Computer Science requirements (current Allen School sheet)' : 'ECE requirements (Autumn 2025+ rules)'}. This is a planning estimate, not your DARS audit. Confirm with ${d.major === 'cs' ? 'Allen School advising' : 'an ECE adviser'}.</p>
         <details open><summary><b>${esc(p.label)}</b><span>${countText(p.items)} · ${esc(p.deadline)}</span></summary><ul class="req-list">${p.items.map(itemRow).join('')}</ul><p class="disclaimer">${esc(p.note)}</p></details>
         ${groups}`;
     } catch {
-      $('modalBody').innerHTML = '<span class="eyebrow">DEGREE PROGRESS</span><h2 id="modalTitle">Backend not reachable</h2><p class="detail-text">Start the Husky Path backend to see degree progress. The fictional sample audit is shown instead.</p><button class="primary" id="showSampleAudit">Show sample audit</button>';
-      $('showSampleAudit').addEventListener('click', prevOpenDegree);
+      $('modalBody').innerHTML = '<span class="eyebrow">DEGREE PROGRESS</span><h2 id="modalTitle">Server not responding</h2><p class="detail-text">The Husky Path server isn\'t responding. It may be waking up, which can take up to a minute.</p><button class="primary" id="retryDegree">Try again</button>';
+      $('retryDegree').addEventListener('click', openDegreeReal);
     }
   }
-  const prevOpenDegree = openDegree;
   openDegree = openDegreeReal;
   ['openDegree', 'navDegree'].forEach(id => {   // replace the buttons so they lose the old listeners
     const old = $(id), fresh = old.cloneNode(true);
@@ -398,13 +396,19 @@
     fresh.addEventListener('click', openDegreeReal);
   });
 
-  /* ---------- "Try a sample student": a fictional first-year who just finished Autumn quarter ---------- */
-  const SAMPLE = {
-    name: 'Sam (sample)', major: 'Engineering Undeclared, aiming for ECE', quarter: 'Spring 2027', credits: 15,
-    completed: 'GEN ST 199, ENGR 101, MATH 124 3.6, CSE 122 3.8, CHEM 142 3.4', in_progress: 'MATH 125, PHYS 121',
-    goals: 'Interested in embedded systems and robotics'
+  /* ---------- "Try a sample student": a fictional first-year in the chosen program, taking Winter quarter now ---------- */
+  const SAMPLES = {
+    cs: { name: 'Alex (sample)', quarter: 'Spring 2027', credits: 15,
+      completed: 'MATH 124 3.7, CSE 122 3.8, ENGL 131 3.5, CHEM 142 3.3', in_progress: 'MATH 125, CSE 123',
+      goals: 'Interested in machine learning and software engineering' },
+    ece: { name: 'Sam (sample)', quarter: 'Spring 2027', credits: 15,
+      completed: 'GEN ST 199, ENGR 101, MATH 124 3.6, CSE 122 3.8, CHEM 142 3.4', in_progress: 'MATH 125, PHYS 121',
+      goals: 'Interested in embedded systems and robotics' }
   };
   $('trySample').addEventListener('click', () => {
+    if (!studentProfile.program) { document.querySelector('[data-change-program]')?.click(); return; }
+    const SAMPLE = { ...SAMPLES[studentProfile.program === 'cs' ? 'cs' : 'ece'],
+      program: studentProfile.program, status: studentProfile.status, major: studentProfile.major };
     for (const [key, id] of Object.entries(profileField)) $(id).value = SAMPLE[key] ?? '';
     $('studentForm').requestSubmit();          // same path as Save profile: stores it and refreshes the page
     refreshPicker();
