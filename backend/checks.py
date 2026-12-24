@@ -135,10 +135,17 @@ def student_from_profile(profile: dict | None) -> Student:
         s.target_credits = 15
     s.target_quarter = (str(profile.get("quarter") or "").strip() or None)
     major = str(profile.get("major") or "").lower()
-    s.major = major_key(major)
+    program = str(profile.get("program") or "").strip().lower()
+    status = str(profile.get("status") or "").strip().lower()
+    s.major = program if program in MAJORS else major_key(major)
     not_yet = any(w in major for w in ("undeclared", "aiming", "pre-", "pre ", "intended", "want", "apply", "applying",
                                        "planning to"))
-    if s.major == "cs":
+    # The app's program picker sends the status explicitly; free text is only a fallback for older clients.
+    if status in ("direct", "admitted"):
+        s.in_major = True
+    elif status in ("premajor", "undeclared"):
+        s.in_major = False
+    elif s.major == "cs":
         s.in_major = "direct" in major or "admitted" in major or not not_yet
     else:
         says_ece = bool(re.search(r"\bece\b|electrical", major))

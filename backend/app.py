@@ -37,6 +37,8 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 class Profile(BaseModel):
     name: str | None = None
     major: str | None = None
+    program: str | None = Field(default=None, description="'cs' or 'ece', from the app's program picker")
+    status: str | None = Field(default=None, description="'direct' or 'premajor' (CS); 'admitted' or 'undeclared' (ECE)")
     quarter: str | None = None
     credits: int | float | str | None = 15
     completed: Any = Field(default="", description="'CSE 121, MATH 124 3.5' or a list of codes / {code, grade}")

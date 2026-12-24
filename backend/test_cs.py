@@ -121,3 +121,18 @@ def test_cs_chat_fallback_is_cs(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     r = client.post("/chat", json={"message": "hi", "profile": DIRECT}).json()
     assert "CS degree" in r["intro"] and "Allen School" in r["disclaimer"]
+
+
+def test_program_picker_fields():
+    """The picker's explicit program and status win over the free-text major."""
+    f = checks.student_from_profile
+    s = f({"program": "cs", "status": "direct", "major": "anything"})
+    assert (s.major, s.in_major) == ("cs", True)
+    s = f({"program": "cs", "status": "premajor", "major": "Computer Science (direct admit)"})
+    assert (s.major, s.in_major) == ("cs", False)
+    s = f({"program": "ece", "status": "admitted"})
+    assert (s.major, s.in_major) == ("ece", True)
+    s = f({"program": "ece", "status": "undeclared", "completed": "MATH 124"})
+    assert (s.major, s.in_major) == ("ece", False)
+    r = client.post("/check", json={"profile": {"program": "cs", "status": "direct", "completed": "MATH 124"}}).json()
+    assert r["major"] == "cs" and r["in_major"] is True and "Computer Science" in r["program"]
